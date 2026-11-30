@@ -200,6 +200,8 @@ u.ul{text-decoration:underline;text-decoration-thickness:2px;text-underline-offs
 .gbar span.hi{background:var(--ok)}
 .gbar span.mid{background:#f59e0b}
 .gbar span.lo{background:var(--ng)}
+.edited{background:#fef3c7;color:#92400e;border-radius:8px;padding:6px 10px;font-size:12px;margin-top:8px}
+.editedtag{color:#b45309;font-weight:700}
 .rp{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:1px 9px;white-space:nowrap}
 .rp.big{font-size:13px;padding:3px 12px}
 .rp.hi{background:#dcfce7;color:#166534}
@@ -642,7 +644,8 @@ function qCard(q) {
   const st = status(q);
   return h("button", { class:"q " + st, onclick: () => openQuestion(q.id) },
     h("div", { class:"meta" }, h("span", { class:"chip" }, q.genre), h("span", {}, fmtDate(q.date)), h("span", {}, "出題：" + nameOf(q.authorUid, q.authorName)),
-      favsOf(q.id).size ? h("span", { class: "favn" + (isFav(q.id) ? " on" : "") }, (isFav(q.id) ? "★" : "☆") + favsOf(q.id).size) : null),
+      favsOf(q.id).size ? h("span", { class: "favn" + (isFav(q.id) ? " on" : "") }, (isFav(q.id) ? "★" : "☆") + favsOf(q.id).size) : null,
+      q.editCount ? h("span", { class:"editedtag" }, "✏️修正済み") : null),
     h("div", { class:"txt" }, q.hasImage ? "🖼️ " : null, rich(q.text)),
     h("div", { class:"foot" },
       h("span", { class:"badge " + st }, BADGE[st] + ((st === "ok" || st === "ng") ? ` ${rec(q.id).c}/${rec(q.id).n}` : "")),
@@ -658,19 +661,19 @@ const BOSSES = [ // 1日1体。上から 12/1, 12/2, … 12/17
   { name:"紙書類ゴーレム",         hp:70, color:"#d6c7a1", dark:"#8a7a58", item:"📄", shape:"paper" },
   { name:"ハンコデーモン",         hp:70, color:"#e8706d", dark:"#9b2c2a", item:"印", shape:"stamp" },
   { name:"FAXゴースト",            hp:75, color:"#cfd8e3", dark:"#6b7a90", item:"📠", shape:"ghost" },
-  { name:"属人化ドラゴン",         hp:95, color:"#6cbf7b", dark:"#2f6b3b", item:"👤", rank:"mid", shape:"dragon" },
   { name:"ぐうたらマクロ",         hp:55, color:"#f7b0c8", dark:"#b04a74", item:"💤", shape:"lazy" },
+  { name:"属人化ドラゴン",         hp:95, color:"#6cbf7b", dark:"#2f6b3b", item:"👤", rank:"mid", shape:"dragon" },
   { name:"二重入力ツインズ",       hp:55, color:"#a3d5ff", dark:"#2f6fa8", item:"⌨️", shape:"twins" },
   { name:"スパゲッティ・マクロ",   hp:75, color:"#f4c25b", dark:"#a06d10", item:"🍝", shape:"noodle" },
   { name:"サイロの番人",           hp:80, color:"#9aa6bb", dark:"#4a5568", item:"🧱", shape:"tower" },
   { name:"使い回しパスワードバット", hp:80, color:"#5c5470", dark:"#2c2638", item:"🔑", shape:"bat" },
   { name:"シャドーIT",             hp:85, color:"#7d6bb0", dark:"#3d3260", item:"👻", shape:"shadow" },
-  { name:"ブラックボックス要塞",   hp:100, color:"#4b5563", dark:"#111827", item:"⬛", rank:"mid", shape:"fortress" },
   { name:"長すぎ会議オウル",       hp:60, color:"#c9a26b", dark:"#7a5a2e", item:"⏰", shape:"owl" },
+  { name:"ブラックボックス要塞",   hp:100, color:"#4b5563", dark:"#111827", item:"⬛", rank:"mid", shape:"fortress" },
   { name:"承認待ちゾンビ",         hp:60, color:"#9fc79a", dark:"#4f7a4a", item:"📝", shape:"zombie" },
   { name:"データ散在ヒドラ",       hp:85, color:"#58b5c9", dark:"#1f6f80", item:"🗂️", shape:"hydra" },
-  { name:"ベンダーロックイン鬼",   hp:85, color:"#e2884a", dark:"#8f4515", item:"🔒", shape:"oni" },
   { name:"レガシー大王",           hp:105, color:"#45b3ad", dark:"#1f6a66", item:"👑", rank:"mid", shape:"king" },
+  { name:"ベンダーロックイン鬼",   hp:85, color:"#e2884a", dark:"#8f4515", item:"🔒", shape:"oni" },
   { name:"本番テスト魔王",         hp:120, color:"#3b1f5c", dark:"#160a26", item:"🎓", rank:"last", shape:"demonlord" }
 ];
 const BASE_MEMBERS = 5; // 上のHPは5人用。新しい人が参加すると、参加した翌日以降のボスのHPが人数に比例して増える（5人分より下げない）
@@ -1397,6 +1400,7 @@ function viewDetail() {
   if (!q) return [back, h("p", { class:"muted" }, "この問題は見つかりません（削除された可能性があります）")];
   const d = S.detail, mine = q.authorUid === uid(), my = S.myAnswers[q.id], revealed = mine || !!my, key = d.key;
   if (revealed && !key && !d.loading && !d.failed && !d.busy) loadReveal(q);
+  if (mine && d.edit && key) return [h("button", { class:"back", onclick: () => { d.edit = null; render(true); } }, "‹ 修正をやめる"), editForm(q, d)];
   const others = d.others || [];
   const pr = d.practice;                          // もう一度解く（練習・記録なし）
   const practicing = !!(pr && !pr.done);
@@ -1426,7 +1430,7 @@ function viewDetail() {
     bottom = h("div", {},
       h("p", { class:"muted" }, (pr.pts ? `解き直し（正解すると +${pr.pts}点・ボスにもダメージ）` : "解き直し（練習：点数は入りません）") + "。チームの正答率には影響しません"),
       h("button", { class:"btn primary", disabled: pr.picked == null || !key,
-        onclick: () => { pr.done = true; saveTry(q, pr.picked === key.answer); render(); } }, "答え合わせ"),
+        onclick: () => { pr.done = true; if (!mine) saveTry(q, pr.picked === key.answer); render(); } }, "答え合わせ"),
       h("button", { class:"btn", style:"margin-top:8px", onclick: () => { d.practice = null; render(); } }, "やめる"));
   } else {
     const prOk = pr && key && pr.picked === key.answer;
@@ -1446,8 +1450,9 @@ function viewDetail() {
               key.explanation ? h("div", { class:"expl" }, rich(key.explanation)) : null,
               key.image ? h("img", { class:"qimg", src: key.image, alt:"解説の画像", onclick: () => zoomImage(key.image) }) : null] : null)
           : h("p", { class:"muted" }, d.failed ? "正解を読み込めませんでした" : "正解を読み込み中…"),
-      my && key ? h("button", { class:"btn", onclick: () => { d.practice = { picked:null, done:false, pts: nextRetryPts(q.id) }; render(); window.scrollTo(0, 0); } },
-        nextRetryPts(q.id) ? `🔁 もう一度解く（正解で+${nextRetryPts(q.id)}点）` : "🔁 もう一度解く（練習）") : null,
+      (my || mine) && key ? h("button", { class:"btn", onclick: () => { d.practice = { picked:null, done:false, pts: nextRetryPts(q.id) }; render(); window.scrollTo(0, 0); } },
+        mine ? "🔁 自分で解いてみる（練習・点数なし）"
+          : nextRetryPts(q.id) ? `🔁 もう一度解く（正解で+${nextRetryPts(q.id)}点）` : "🔁 もう一度解く（練習）") : null,
       mine && q.answerCount === 0 ? h("button", { class:"btn danger", onclick: () => deleteQuestion(q) }, "この問題を削除する") : null);
   }
 
@@ -1457,10 +1462,59 @@ function viewDetail() {
         (isFav(q.id) ? "★ お気に入り" : "☆ お気に入り") + (favN ? `（${favN}人）` : ""))),
     h("section", { class:"card" },
     h("div", { class:"meta" }, h("span", { class:"chip" }, q.genre), h("span", {}, fmtDate(q.date)), h("span", {}, "出題：" + nameOf(q.authorUid, q.authorName))),
+    q.editCount ? h("div", { class:"edited" }, `✏️ ${fmtDateTime(q.editedAt?.toMillis?.())} に出題者が修正しました`,
+      q.editCount > 1 ? `（${q.editCount}回目）` : "",
+      my && my.at?.toMillis?.() < q.editedAt?.toMillis?.() ? h("div", { style:"font-size:11px" }, "※あなたは修正前に回答しています。問題文や選択肢が変わっている場合があります。") : null) : null,
     h("div", { class:"qtext" }, rich(q.text)),
     q.hasImage ? qImageEl(q) : null,
     h("div", { style:"margin:2px 0 4px" }, ratePill(q, true)),
-    choiceEls, bottom)];
+    choiceEls, bottom,
+    mine && key ? h("button", { class:"btn", style:"margin-top:8px",
+      onclick: () => { d.edit = { text: q.text, choices: [...q.choices], explanation: key.explanation || "", answer: key.answer, genre: q.genre }; d.practice = null; render(true); window.scrollTo(0, 0); } },
+      "✏️ 問題を修正する") : null)];
+}
+
+/* 問題の修正（出題者のみ） */
+function editForm(q, d) {
+  const e = d.edit, locked = q.answerCount > 0;   // 回答済みの問題は正解を変えられない
+  const save = async btn => {
+    const text = e.text.trim(), choices = e.choices.map(c => c.trim()), explanation = e.explanation.trim();
+    if (!text) return toast("問題文を入力してください");
+    if (text.length > 1000) return toast("問題文は1000文字以内にしてください");
+    if (choices.some(c => !c)) return toast("選択肢を4つとも入力してください");
+    if (new Set(choices).size < 4) return toast("同じ内容の選択肢があります");
+    if (explanation.length > 2000) return toast("解説は2000文字以内にしてください");
+    btn.disabled = true; btn.textContent = "保存中…";
+    try {
+      const b = writeBatch(db);
+      b.update(doc(db, "questions", q.id), { text, choices, genre: e.genre, editedAt: serverTimestamp(), editCount: increment(1) });
+      const k = { explanation };
+      if (!locked && e.answer !== d.key.answer) k.answer = e.answer;
+      b.update(doc(db, "keys", q.id), k);
+      await b.commit();
+      d.key = { ...d.key, ...k }; d.edit = null;
+      toast("修正しました（修正済みの表示が付きます）"); render(true);
+    } catch (err) { console.error(err); toast("修正できませんでした（" + (err.code || "error") + "）"); btn.disabled = false; btn.textContent = "修正を保存する"; }
+  };
+  return h("section", { class:"card" },
+    h("h2", {}, "✏️ 問題の修正"),
+    h("p", { class:"muted", style:"margin-top:0;font-size:12px" }, "修正すると、問題に「✏️ 修正済み」と日時が表示されます。"),
+    h("label", { class:"f" }, "ジャンル"),
+    h("select", { onchange: ev => e.genre = ev.target.value }, [...new Set([...GENRES, q.genre])].map(g => h("option", { value:g, selected: g === e.genre }, g))),
+    h("label", { class:"f" }, "問題文"),
+    h("textarea", { value: e.text, maxlength:"1000", onfocus: ev => S.lastField = ev.target, oninput: ev => e.text = ev.target.value }),
+    decoBar(),
+    h("label", { class:"f" }, locked ? "選択肢（すでに回答があるため、正解の位置は変えられません）" : "選択肢（正解の ◯ をタップ）"),
+    e.choices.map((c, i) => h("div", { class:"optrow" },
+      h("input", { type:"radio", name:"eans", checked: e.answer === i, disabled: locked, onchange: () => { e.answer = i; } }),
+      h("span", { class:"lbl" }, "ABCD"[i]),
+      h("input", { type:"text", value:c, onfocus: ev => S.lastField = ev.target, oninput: ev => { e.choices[i] = ev.target.value; } }))),
+    h("label", { class:"f" }, "解説"),
+    h("textarea", { value: e.explanation, maxlength:"2000", onfocus: ev => S.lastField = ev.target, oninput: ev => e.explanation = ev.target.value }),
+    decoBar(),
+    h("div", { style:"height:12px" }),
+    h("button", { class:"btn primary", onclick: ev => save(ev.currentTarget) }, "修正を保存する"),
+    h("button", { class:"btn", style:"margin-top:8px", onclick: () => { d.edit = null; render(true); } }, "やめる"));
 }
 
 async function loadReveal(q) {
@@ -1533,7 +1587,7 @@ function startQuizIds(ids, count = "all") {
   S.tab = "quiz"; render(true); window.scrollTo(0, 0);
 }
 function viewQuizSetup() {
-  S.quizOpt ??= { target:"all", genre:"", count:"all", mine:false };
+  S.quizOpt ??= { target:"all", genre:"", count:"all", mine:true };
   const o = S.quizOpt, set = (k, v) => { o[k] = v; render(); };
   const n = quizPool(o).length;
   return [h("button", { class:"back", onclick: () => go("list") }, "‹ 戻る"),
@@ -1547,7 +1601,7 @@ function viewQuizSetup() {
       h("ul", { class:"rnotes", style:"margin:10px 0" },
         h("li", {}, "未回答の問題は、ここで答えると本回答になります（点数・正答率に反映）。"),
         h("li", {}, "回答済みの問題は解き直しとして記録されます（間違えた問題を初めて正解すると+点）。"),
-        h("li", {}, "自分の出題は練習のみで、記録されません。")),
+        h("li", {}, "自分の出題も解けます（練習のみ。点数・EXP・成績には入りません）。")),
       h("button", { class:"btn primary", disabled: !n, onclick: () => startQuiz(o) }, n ? `スタート（${o.count === "all" ? n : Math.min(n, Number(o.count))}問）` : "条件に合う問題がありません"))];
 }
 async function quizAnswer() {
@@ -1687,8 +1741,8 @@ function viewList() {
         h("span", { class:"muted" }, `${qs.length} 問`),
         h("button", { class:"btn small", onclick: () => { S.filters = { ...DEFAULT_FILTERS }; render(); } }, "条件をリセット")),
       h("div", { class:"row", style:"margin-top:8px" },
-        h("button", { class:"btn", disabled: !qs.some(q => status(q) !== "mine"),
-          onclick: () => { S.prevTab = "list"; startQuizIds(qs.filter(q => status(q) !== "mine").map(q => q.id), S.listQuizCount || "all"); } },
+        h("button", { class:"btn", disabled: !qs.length,
+          onclick: () => { S.prevTab = "list"; startQuizIds(qs.map(q => q.id), S.listQuizCount || "all"); } },
           `🎲 この条件でランダムに解く`),
         h("select", { style:"width:auto", onchange: e => { S.listQuizCount = e.target.value; } },
           [["all", "全部"], ["10", "10問"], ["20", "20問"], ["30", "30問"]].map(([v, t]) => h("option", { value:v, selected: (S.listQuizCount || "all") === v }, t))))),
