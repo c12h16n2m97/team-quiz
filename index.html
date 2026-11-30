@@ -133,6 +133,12 @@ nav button.on{color:var(--primary);font-weight:700}
 .quota-half{background:#fef3c7;color:#92400e;border-radius:10px;padding:8px 10px;font-size:13px;margin:0 0 4px}
 .quota-done{background:#dcfce7;color:#166534;border-radius:10px;padding:8px 10px;font-size:13px;margin:0 0 4px}
 .map{display:grid;grid-template-columns:repeat(9,1fr);gap:4px}
+.map.map10{grid-template-columns:repeat(10,1fr);gap:3px}
+.bonus{margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(249,115,22,.10);border:1px solid rgba(249,115,22,.35);font-size:13px}
+.bonus.ok{background:rgba(234,88,12,.18);font-weight:700;text-align:center}
+.bonus.off{opacity:.6;font-size:12px}
+.dmgrow .x2{color:#ea580c;font-weight:800}
+.nextboss{display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px;margin-top:4px}
 .dot{font-size:11px;height:26px;border-radius:7px;background:var(--bg);color:var(--muted);display:flex;align-items:center;justify-content:center;font-weight:700}
 .dot.mid{outline:2px solid #f59e0b;outline-offset:-2px}
 .dot.last{outline:2px solid #7c3aed;outline-offset:-2px}
@@ -202,6 +208,7 @@ u.ul{text-decoration:underline;text-decoration-thickness:2px;text-underline-offs
 .gbar span.lo{background:var(--ng)}
 .edited{background:#fef3c7;color:#92400e;border-radius:8px;padding:6px 10px;font-size:12px;margin-top:8px}
 .editedtag{color:#b45309;font-weight:700}
+.allwrong{background:#fee2e2;color:#991b1b;border-radius:8px;padding:6px 10px;font-size:12px;margin-top:8px}
 .rp{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:1px 9px;white-space:nowrap}
 .rp.big{font-size:13px;padding:3px 12px}
 .rp.hi{background:#dcfce7;color:#166534}
@@ -310,7 +317,8 @@ function makeDemo() {
   const resolve = (old, data) => {
     const out = { ...(old || {}) };
     for (const [k, v] of Object.entries(data)) {
-      if (v && v.__inc != null) out[k] = (out[k] || 0) + v.__inc;
+      if (k.includes(".")) { const [a, b] = k.split("."); out[a] = { ...(out[a] || {}), [b]: v && v.__ts ? now() : v }; }
+      else if (v && v.__inc != null) out[k] = (out[k] || 0) + v.__inc;
       else if (v && v.__ts) out[k] = now();
       else out[k] = v;
     }
@@ -346,7 +354,7 @@ function makeDemo() {
     const q = Object.entries(store.questions)[+si]; if (!q || q[1].authorUid === who) return;
     const [qid, qd] = q, ok = store.keys[qid].answer === ch;
     store.answers[qid + "_" + who] = { qid, uid:who, name:store.users[who].name, choice:ch, correct:ok, at: now() };
-    qd.answerCount++; if (ok) qd.correctCount++;
+    qd.answerCount++; if (ok) qd.correctCount++; (qd.done ??= {})[who] = now(); (qd.firstOk ??= {})[who] = ok;
     store.users[who].answered++; if (ok) store.users[who].correct++;
   });
 
@@ -406,7 +414,7 @@ const emptyDraft = () => ({ genre: GENRES[0], text:"", choices:["","","",""], an
 
 const S = {
   user:null, users:{}, questions:[], qById:{}, myAnswers:{}, myTries:{}, favs:{},
-  ready:{ users:false, questions:false, answers:false, tries:false, favs:false }, allTries:{}, lastLv:null, bossDead:null,
+  ready:{ users:false, questions:false, answers:false, tries:false, favs:false }, allTries:{}, absent:{}, bonusSeen:{}, lastLv:null, bossDead:null,
   tab:"today", prevTab:"today", openQ:null, detail:null,
   filters:{ ...DEFAULT_FILTERS }, draft: emptyDraft(), unsub:[]
 };
@@ -468,7 +476,7 @@ function status(q) {
 onAuthStateChanged(auth, async user => {
   S.unsub.forEach(f => f()); S.unsub = [];
   S.ready = { users:false, questions:false, answers:false, tries:false, favs:false };
-  S.lastLv = null; S.bossDead = null;
+  S.lastLv = null; S.bossDead = null; S.lastKills = null; S.bonusSeen = {};
   S.user = user;
   if (!user) return renderLogin();
   let snap;
@@ -577,10 +585,14 @@ function subscribe() {
 
   S.unsub.push(onSnapshot(doc(db, "config", "points"), snap => {
     applyCfg(snap.exists() ? snap.data() : null);
-    S.lastLv = null; S.bossDead = null; // 点数変更でレベルアップ演出が誤って出ないように
+    S.lastLv = null; S.bossDead = null; S.lastKills = null; // 点数変更で演出が誤って出ないように
     S.cfgDraft = null;                  // 設定画面の入力欄も最新の値に
     render();
   }, e => console.warn("config", e)));
+
+  S.unsub.push(onSnapshot(doc(db, "config", "absent"), snap => {
+    S.absent = (snap.exists() && snap.data().days) || {}; render();
+  }, e => console.warn("absent", e)));
 
   S.unsub.push(onSnapshot(collection(db, "favs"), s => {
     const m = {};
@@ -645,7 +657,8 @@ function qCard(q) {
   return h("button", { class:"q " + st, onclick: () => openQuestion(q.id) },
     h("div", { class:"meta" }, h("span", { class:"chip" }, q.genre), h("span", {}, fmtDate(q.date)), h("span", {}, "出題：" + nameOf(q.authorUid, q.authorName)),
       favsOf(q.id).size ? h("span", { class: "favn" + (isFav(q.id) ? " on" : "") }, (isFav(q.id) ? "★" : "☆") + favsOf(q.id).size) : null,
-      q.editCount ? h("span", { class:"editedtag" }, "✏️修正済み") : null),
+      q.editCount ? h("span", { class:"editedtag" }, "✏️修正済み") : null,
+      q.authorUid === uid() && isAllWrong(q) ? h("span", { class:"editedtag" }, "😵全員不正解") : null),
     h("div", { class:"txt" }, q.hasImage ? "🖼️ " : null, rich(q.text)),
     h("div", { class:"foot" },
       h("span", { class:"badge " + st }, BADGE[st] + ((st === "ok" || st === "ng") ? ` ${rec(q.id).c}/${rec(q.id).n}` : "")),
@@ -653,38 +666,58 @@ function qCard(q) {
 }
 
 /* ---------- RPG（ボス討伐とレベル） ---------- */
-/* ===== ③ 冒険の設定（12/1開始〜12/17最終決戦・12/18テスト本番） =====
-   HP：5人が毎日「2問出題＋今日の問題に回答（正解でダメージ）」すると通常ボスを倒せる強さ（1問ずつだと届かない）。
-       中ボス・ラスボスはさらに追加の出題・回答が必要 */
-const CAMPAIGN_START = "2026-12-01";
-const BOSSES = [ // 1日1体。上から 12/1, 12/2, … 12/17
-  { name:"紙書類ゴーレム",         hp:70, color:"#d6c7a1", dark:"#8a7a58", item:"📄", shape:"paper" },
-  { name:"ハンコデーモン",         hp:70, color:"#e8706d", dark:"#9b2c2a", item:"印", shape:"stamp" },
-  { name:"FAXゴースト",            hp:75, color:"#cfd8e3", dark:"#6b7a90", item:"📠", shape:"ghost" },
-  { name:"ぐうたらマクロ",         hp:55, color:"#f7b0c8", dark:"#b04a74", item:"💤", shape:"lazy" },
-  { name:"属人化ドラゴン",         hp:95, color:"#6cbf7b", dark:"#2f6b3b", item:"👤", rank:"mid", shape:"dragon" },
-  { name:"二重入力ツインズ",       hp:55, color:"#a3d5ff", dark:"#2f6fa8", item:"⌨️", shape:"twins" },
-  { name:"スパゲッティ・マクロ",   hp:75, color:"#f4c25b", dark:"#a06d10", item:"🍝", shape:"noodle" },
-  { name:"サイロの番人",           hp:80, color:"#9aa6bb", dark:"#4a5568", item:"🧱", shape:"tower" },
-  { name:"使い回しパスワードバット", hp:80, color:"#5c5470", dark:"#2c2638", item:"🔑", shape:"bat" },
-  { name:"シャドーIT",             hp:85, color:"#7d6bb0", dark:"#3d3260", item:"👻", shape:"shadow" },
-  { name:"長すぎ会議オウル",       hp:60, color:"#c9a26b", dark:"#7a5a2e", item:"⏰", shape:"owl" },
-  { name:"ブラックボックス要塞",   hp:100, color:"#4b5563", dark:"#111827", item:"⬛", rank:"mid", shape:"fortress" },
-  { name:"承認待ちゾンビ",         hp:60, color:"#9fc79a", dark:"#4f7a4a", item:"📝", shape:"zombie" },
-  { name:"データ散在ヒドラ",       hp:85, color:"#58b5c9", dark:"#1f6f80", item:"🗂️", shape:"hydra" },
-  { name:"レガシー大王",           hp:105, color:"#45b3ad", dark:"#1f6a66", item:"👑", rank:"mid", shape:"king" },
-  { name:"ベンダーロックイン鬼",   hp:85, color:"#e2884a", dark:"#8f4515", item:"🔒", shape:"oni" },
-  { name:"本番テスト魔王",         hp:120, color:"#3b1f5c", dark:"#160a26", item:"🎓", rank:"last", shape:"demonlord" }
+/* ===== ③ 冒険の設定（12/1開始・12/17ラスボス・12/18テスト本番） =====
+   12/1〜12/16：連戦モード。チームのダメージを積み上げ、ボスを倒すたびに次のボスが登場（全30体、ダメージは持ち越し）
+   12/17：ラスボス。その日のダメージだけで勝負
+   HPの基準（5人）：全員が毎日3問出題（3問×5点）＋他の4人の問題をすべて正解（12問×2点）
+                    ＝1人39点×5人＝1日195ダメージ
+   全員達成ボーナス：その日に全員が出題し、全員がその日の他の人の問題を翌朝9時までに全部正解（解き直しの正解もOK）で、その日のダメージ2倍
+   HPは「2日に1回ボーナス」＝平均1日約293ダメージで、12/16までに30体（合計4680）、12/17にラスボス（295）をちょうど倒せる
+   （ラスボスは12/17のボーナスなしでは倒せない） */
+const CAMPAIGN_START = "2026-12-01", CHAIN_END = "2026-12-16", FINAL_DAY = "2026-12-17", CAMPAIGN_DAYS = 17;
+const CHAIN = [ // 弱そうな順。5体ごとに中ボス
+  { name:"付箋パスワードおばけ", hp:90, color:"#fde047", dark:"#a16207", item:"🔑", shape:"sticky" },
+  { name:"ぐうたらマクロ", hp:90, color:"#f7b0c8", dark:"#b04a74", item:"💤", shape:"lazy" },
+  { name:"在宅ソファ魔人", hp:90, color:"#c4b5fd", dark:"#5b21b6", item:"🏠", shape:"sofa" },
+  { name:"長すぎ会議オウル", hp:100, color:"#c9a26b", dark:"#7a5a2e", item:"⏰", shape:"owl" },
+  { name:"二重入力ツインズ", hp:160, color:"#a3d5ff", dark:"#2f6fa8", item:"⌨️", shape:"twins", rank:"mid" },
+  { name:"迷惑メール虫", hp:105, color:"#fde68a", dark:"#b45309", item:"✉️", shape:"mail" },
+  { name:"紙書類ゴーレム", hp:110, color:"#d6c7a1", dark:"#8a7a58", item:"📄", shape:"paper" },
+  { name:"赤ペンレビュー会", hp:115, color:"#f1f5f9", dark:"#b91c1c", item:"✍️", shape:"redpen" },
+  { name:"残業クロック", hp:115, color:"#fb923c", dark:"#9a3412", item:"🌙", shape:"clock" },
+  { name:"運転日報カーゴン", hp:190, color:"#f87171", dark:"#991b1b", item:"🚗", shape:"car", rank:"mid" },
+  { name:"アルコールチェッカー鬼", hp:120, color:"#cbd5e1", dark:"#334155", item:"🍺", shape:"checker" },
+  { name:"承認待ちゾンビ", hp:125, color:"#9fc79a", dark:"#4f7a4a", item:"📝", shape:"zombie" },
+  { name:"スパゲッティ・マクロ", hp:130, color:"#f4c25b", dark:"#a06d10", item:"🍝", shape:"noodle" },
+  { name:"誤送信ジェットデビル", hp:135, color:"#e0f2fe", dark:"#0369a1", item:"✉️", shape:"plane" },
+  { name:"Excel迷宮キューブ", hp:220, color:"#4ade80", dark:"#166534", item:"📊", shape:"grid", rank:"mid" },
+  { name:"出張スーツケース魔", hp:140, color:"#60a5fa", dark:"#1e3a8a", item:"🧳", shape:"suitcase" },
+  { name:"使い回しパスワードバット", hp:140, color:"#5c5470", dark:"#2c2638", item:"🔑", shape:"bat" },
+  { name:"フィッシング・フィッシュ", hp:145, color:"#38bdf8", dark:"#0c4a6e", item:"🎣", shape:"fish" },
+  { name:"サーバーダウン雲", hp:150, color:"#94a3b8", dark:"#334155", item:"⚡", shape:"cloud" },
+  { name:"属人化ドラゴン", hp:250, color:"#6cbf7b", dark:"#2f6b3b", item:"👤", shape:"dragon", rank:"mid" },
+  { name:"シャドーIT", hp:155, color:"#7d6bb0", dark:"#3d3260", item:"👻", shape:"shadow" },
+  { name:"レガシーPCロボ", hp:160, color:"#9ca3af", dark:"#374151", item:"💾", shape:"robot" },
+  { name:"情報漏えいダコ", hp:170, color:"#f472b6", dark:"#9d174d", item:"📤", shape:"octopus" },
+  { name:"ベンダーロックイン鬼", hp:170, color:"#e2884a", dark:"#8f4515", item:"🔒", shape:"oni" },
+  { name:"データ散在ヒドラ", hp:275, color:"#58b5c9", dark:"#1f6f80", item:"🗂️", shape:"hydra", rank:"mid" },
+  { name:"技術的負債ゴーレム", hp:175, color:"#a78b71", dark:"#5c4632", item:"💸", shape:"golem" },
+  { name:"ウイルス大王", hp:180, color:"#a855f7", dark:"#581c87", item:"🦠", shape:"virus" },
+  { name:"ランサム宝箱", hp:185, color:"#b45309", dark:"#78350f", item:"💰", shape:"chest" },
+  { name:"ブラックボックス要塞", hp:185, color:"#4b5563", dark:"#111827", item:"⬛", shape:"fortress" },
+  { name:"レガシー大王", hp:305, color:"#45b3ad", dark:"#1f6a66", item:"👑", shape:"king", rank:"mid" }
 ];
+const FINAL_BOSS = { name:"スキル把握テスト魔王", hp:295, color:"#3b1f5c", dark:"#160a26", item:"🎓", shape:"demonlord", rank:"last" };
+const BOSSES = [...CHAIN, FINAL_BOSS];   // 設定画面のHP一覧用（31体）
 const BASE_MEMBERS = 5; // 上のHPは5人用。新しい人が参加すると、参加した翌日以降のボスのHPが人数に比例して増える（5人分より下げない）
 // 点数（ボスへのダメージ＝自分のEXP）「作る・解く・続ける」
-//  作る：出題5点（1日3問まで点数あり）、お気に入りされる3点（EXPのみ）
+//  作る：出題は1日3問目まで5点、4問目以降は3点（上限なし）、お気に入りされる3点（EXPのみ）
 //  解く：今日・昨日の問題に正解2点、それより前の問題に正解1点、不正解0点、間違えた問題を解き直して初めて正解1点
 // 初期値。管理者はアプリの「成績」タブ →「⚙️ ゲームの設定」から、ダメージ・EXP・ボスのHPを変更できる（全員に即反映）
 const DEFAULT_CFG = {
-  dmg: { post:5, fresh:2, ok:1, retry:1 },          // ボスへのダメージ
-  exp: { post:5, fresh:2, ok:1, retry:1, fav:3 },   // 自分のEXP
-  postCap: 3,                                        // 出題の点数が入るのは1日○問まで
+  dmg: { post:5, post2:3, fresh:2, ok:1, retry:1 },          // ボスへのダメージ（post2＝その日の4問目以降の出題）
+  exp: { post:5, post2:3, fresh:2, ok:1, retry:1, fav:3, allWrong:5 }, // 自分のEXP（allWrong＝自分の問題が他の全員に不正解だったときのマイナス）
+  postCap: 3,                                        // 1日○問目までは post、それ以降は post2
   bossHp: null                                       // null＝初期のHP（BOSSESのhp）を使う
 };
 const CFG = JSON.parse(JSON.stringify(DEFAULT_CFG));
@@ -696,27 +729,30 @@ function applyCfg(c) {
   CFG.postCap = c?.postCap ?? DEFAULT_CFG.postCap;
   CFG.bossHp = Array.isArray(c?.bossHp) && c.bossHp.length === BOSSES.length ? c.bossHp : null;
   for (const k of Object.keys(DMG)) delete DMG[k];
-  Object.assign(DMG, { post:d.post, fresh:d.fresh, ok:d.ok, ng:0, retry1:d.retry, retry2:d.retry });
-  Object.assign(EXP, { post:x.post, fresh:x.fresh, ok:x.ok, ng:0, retry1:x.retry, retry2:x.retry, fav:x.fav });
+  Object.assign(DMG, { post:d.post, post2:d.post2, fresh:d.fresh, ok:d.ok, ng:0, retry1:d.retry, retry2:d.retry });
+  Object.assign(EXP, { post:x.post, post2:x.post2, fresh:x.fresh, ok:x.ok, ng:0, retry1:x.retry, retry2:x.retry, fav:x.fav, allWrong:x.allWrong });
   POST_CAP = CFG.postCap;
 }
 applyCfg();
-const QUOTA_POSTS = 1, TARGET_POSTS = 2;             // ノルマ1問・目標2問
+const QUOTA_POSTS = 1, TARGET_POSTS = 3;             // ノルマ1問・目標3問
 const isFresh = (qDate, day) => dayNum(day) - dayNum(qDate) <= 1; // 今日・昨日の問題か
-// レベル：毎日「2問出題＋今日・昨日の問題に5問正解」（20EXP/日）で、12/17にちょうどLv20になる設計
-const basePerDay = () => EXP.post * TARGET_POSTS + EXP.fresh * 5;   // 初期値で20
-const MAX_LV = 20, goalExp = () => Math.max(BOSSES.length, basePerDay() * BOSSES.length); // 初期値で340
+// 1日n問出題したときの点数（3問目までpost、4問目以降post2）
+const postPtsOf = (n, P) => Math.min(n, POST_CAP) * P.post + Math.max(0, n - POST_CAP) * P.post2;
+// 基準ペース：毎日3問出題＋他の4人の問題（4人×3問）をすべて正解
+const PACE_POSTS = 3, PACE_ANSWERS = (BASE_MEMBERS - 1) * 3;
+const basePerDay = () => postPtsOf(PACE_POSTS, EXP) + PACE_ANSWERS * EXP.fresh;   // 1人1日のEXP（初期値で39）
+// レベル：基準ペースで12/17にちょうどLv24「スキル把握の神」
+const TOP_LV = 24, goalExp = () => Math.max(CAMPAIGN_DAYS, basePerDay() * CAMPAIGN_DAYS);   // 初期値で663
 // ボスのHP：設定画面でHPを指定していればその値。指定がなければ初期HPを「ダメージの点数の変化」に合わせて自動調整
-const dmgPerDay = d => d.post * TARGET_POSTS + d.fresh * 5;
-const hpScale = () => Math.max(.2, dmgPerDay(DMG) / dmgPerDay(DEFAULT_CFG.dmg));
-const baseHp = n => CFG.bossHp ? CFG.bossHp[n - 1] : BOSSES[n - 1].hp * hpScale();
-const TITLES = [[20,"伝説の勇者"],[17,"勇者"],[14,"賢者"],[11,"騎士"],[8,"戦士"],[5,"冒険者"],[3,"駆け出し"],[1,"見習い"]]; // アバターの装備と連動
+const dmgPerDay = d => postPtsOf(PACE_POSTS, d) + PACE_ANSWERS * d.fresh;
+const hpScale = () => Math.max(.2, dmgPerDay(DMG) / (Math.min(PACE_POSTS, 3) * 5 + Math.max(0, PACE_POSTS - 3) * 3 + PACE_ANSWERS * 2));
+const baseHp = n => CFG.bossHp ? CFG.bossHp[n - 1] : BOSSES[n - 1].hp * hpScale();   // n：1〜31（31＝ラスボス）
+// 基準ペース（毎日3問出題＋他の人の問題を全問正解）で12/17にLv24「スキル把握の神」
+const TITLES = [[24,"スキル把握の神"],[22,"DXの守護神"],[21,"英雄王"],[20,"伝説の勇者"],[17,"勇者"],[14,"賢者"],[11,"騎士"],[8,"戦士"],[5,"冒険者"],[3,"駆け出し"],[1,"見習い"]]; // アバターの装備と連動
 
 const dayNum = d => { const [y, m, dd] = d.split("-").map(Number); return Math.floor(Date.UTC(y, m - 1, dd) / 864e5); };
 const prevDay = d => new Date((dayNum(d) - 1) * 864e5).toISOString().slice(0, 10);
 const jstDay = ms => new Date(ms + 9 * 3600e3).toISOString().slice(0, 10);
-const campaignDay = d => dayNum(d) - dayNum(CAMPAIGN_START) + 1;   // 12/1 = 1日目
-const dateOfDay = n => new Date((dayNum(CAMPAIGN_START) + n - 1) * 864e5).toISOString().slice(0, 10);
 
 // 解き直しの点数：初回が不正解の問題で、初めて正解した解き直しだけ。正解後の解き直しは0点
 function retryPts(t) {
@@ -727,9 +763,34 @@ function retryPts(t) {
   return { pts: k === 0 ? DMG.retry1 : DMG.retry2, day: ms ? jstDay(ms) : null };
 }
 
-function bossState(d) {
-  const n = campaignDay(d), m = BOSSES[n - 1];
-  if (!m) return null;
+// 全員達成ボーナス：その日に全員が1問以上出題し、全員がその日の他の人の問題を翌朝9時までに全部解いたら、その日のダメージ2倍
+const BONUS_HOUR = 9, BONUS_RATE = 2;
+const bonusDeadline = d => Date.parse(d + "T00:00:00Z") + 864e5 + (BONUS_HOUR - 9) * 3600e3;   // 翌日の朝9時（日本時間）
+const nextDay = d => new Date((dayNum(d) + 1) * 864e5).toISOString().slice(0, 10);
+function bonusInfo(d) {
+  const absent = new Set(S.absent[d] || []), dl = bonusDeadline(d);
+  const mem = activeUsers().filter(u => { const ms = u.joined?.toMillis?.(); return (!ms || jstDay(ms) < d) && !absent.has(u.id); });
+  const qs = S.questions.filter(q => q.date === d);
+  const inTime = ts => { const ms = ts?.toMillis?.(); return !ms || ms <= dl; };   // 送信中（時刻未確定）は今の回答として数える
+  // 締め切りまでに正解したか（1回目で正解、または解き直しで正解）
+  const solved = (q, id) => {
+    let first, at;
+    if (id === uid() && S.myAnswers[q.id]) { first = !!S.myAnswers[q.id].correct; at = S.myAnswers[q.id].at; }
+    else if (q.done && id in q.done) { first = q.firstOk?.[id] === true; at = q.done[id]; }
+    else return false;
+    if (!inTime(at)) return false;
+    if (first) return true;
+    const t = S.allTries[q.id + "_" + id], k = (t?.log || []).indexOf(true);
+    return k >= 0 && (!t.ats?.[k] || t.ats[k] <= dl);
+  };
+  const missing = mem.map(u => ({ u, posted: qs.some(q => q.authorUid === u.id),
+      left: qs.filter(q => q.authorUid !== u.id && !solved(q, u.id)).length }))
+    .filter(x => !x.posted || x.left);
+  return { ok: mem.length > 0 && !missing.length, missing, members: mem, absent: [...absent], open: nowMs() < dl, deadline: dl };
+}
+
+// その日のダメージ（その日の問題への出題・回答と、その日の解き直し）
+function dayStats(d) {
   const qs = S.questions.filter(q => q.date === d);
   const ok = qs.reduce((s, q) => s + (q.correctCount || 0), 0);
   const fresh = qs.reduce((s, q) => s + (q.freshCount || 0), 0);
@@ -737,14 +798,40 @@ function bossState(d) {
   let retryN = 0, retryDmg = 0;
   for (const t of Object.values(S.allTries)) { const r = retryPts(t); if (r && r.day === d) { retryN++; retryDmg += r.pts; } }
   const posters = {}; qs.forEach(q => posters[q.authorUid] = (posters[q.authorUid] || 0) + 1);
-  const postPts = Object.values(posters).reduce((s, c) => s + Math.min(c, POST_CAP), 0) * DMG.post;
+  const postPts = Object.values(posters).reduce((s, c) => s + postPtsOf(c, DMG), 0);
   const okPts = fresh * DMG.fresh + (ok - fresh) * DMG.ok;
-  const dmg = postPts + okPts + ng * DMG.ng + retryDmg;
-  // その日より前に参加していた人数（参加日が記録されていない人は最初からいたものとして数える）
-  const members = Math.max(BASE_MEMBERS, activeUsers().filter(u => {
-    const ms = u.joined?.toMillis?.(); return !ms || jstDay(ms) < d; }).length);
-  const maxHp = Math.max(5, Math.round(baseHp(n) * members / BASE_MEMBERS / 5) * 5);
-  return { n, m, posts: qs.length, postPts, okPts, ok, ng, retryN, retryDmg, members, maxHp, hp: Math.max(0, maxHp - dmg), posters };
+  const base = postPts + okPts + ng * DMG.ng + retryDmg, bonus = d >= CAMPAIGN_START && bonusInfo(d).ok;
+  return { posts: qs.length, posters, postPts, okPts, ok, ng, retryN, retryDmg, base, bonus, dmg: base * (bonus ? BONUS_RATE : 1) };
+}
+const inCampaign = d => d >= CAMPAIGN_START && d <= FINAL_DAY;
+// その日より前に参加していた人数（参加日が記録されていない人は最初からいたものとして数える。5人分より下げない）
+const membersOn = d => Math.max(BASE_MEMBERS, activeUsers().filter(u => { const ms = u.joined?.toMillis?.(); return !ms || jstDay(ms) < d; }).length);
+const scaleHp = (hp, members) => Math.max(5, Math.round(hp * members / BASE_MEMBERS / 5) * 5);
+// k体目（0始まり）の連戦ボス。30体を倒したあとは★付きの強化版（HP1.5倍ずつ）が出続ける
+function chainBoss(k, members) {
+  const lap = Math.floor(k / CHAIN.length), base = CHAIN[k % CHAIN.length];
+  const m = lap ? { ...base, name: base.name + "★".repeat(Math.min(lap, 5)) } : base;
+  return { m, k, maxHp: scaleHp(baseHp(k % CHAIN.length + 1) * (1 + .5 * lap), members) };
+}
+// 戦況：連戦（12/1〜12/16）、ラスボス（12/17）、開始前・終了後
+function battle(t = todayJST()) {
+  if (t < CAMPAIGN_START) return { phase:"before" };
+  const end = t > CHAIN_END ? CHAIN_END : t, members = membersOn(t > CHAIN_END ? CHAIN_END : t);
+  let D = 0;
+  for (let d = CAMPAIGN_START; d <= end; d = new Date((dayNum(d) + 1) * 864e5).toISOString().slice(0, 10)) D += dayStats(d).dmg;
+  let k = 0, b = chainBoss(0, members);
+  while (D >= b.maxHp && k < 500) { D -= b.maxHp; k++; b = chainBoss(k, members); }
+  const chain = { kills: k, boss: b, hp: b.maxHp - D, members };
+  if (t <= CHAIN_END) return { phase:"chain", ...chain, today: dayStats(t) };
+  const fm = membersOn(FINAL_DAY), today = dayStats(FINAL_DAY), maxHp = scaleHp(baseHp(BOSSES.length), fm);
+  const fin = { m: FINAL_BOSS, maxHp, hp: Math.max(0, maxHp - today.dmg), members: fm, today };
+  return { phase: t === FINAL_DAY || nowMs() < bonusDeadline(FINAL_DAY) ? "final" : "after", chain, fin };
+}
+
+// 「他のメンバー全員が回答して、全員不正解」の問題（変な問題の可能性が高い）
+function isAllWrong(q) {
+  const others = activeUsers().filter(x => x.id !== q.authorUid).length;
+  return (q.answerCount || 0) > 0 && (q.correctCount || 0) === 0 && q.answerCount >= Math.max(1, others);
 }
 
 function expOf(u) {
@@ -754,14 +841,15 @@ function expOf(u) {
   let retry = 0;
   for (const t of Object.values(S.allTries)) if (t.uid === u) retry += retryPts(t)?.pts || 0;
   const perDay = {}; myQs.forEach(q => perDay[q.date] = (perDay[q.date] || 0) + 1);
-  const postPts = Object.values(perDay).reduce((s, c) => s + Math.min(c, POST_CAP), 0) * EXP.post;
-  const parts = { answers: fresh * EXP.fresh + (correct - fresh) * EXP.ok + (answered - correct) * EXP.ng, posts: postPts, favs: favRecv * EXP.fav, retry };
-  return { total: parts.answers + parts.posts + parts.favs + parts.retry, parts, posts: myQs.length, favRecv, answered };
+  const postPts = Object.values(perDay).reduce((s, c) => s + postPtsOf(c, EXP), 0);   // 1日3問目まで5点、4問目以降3点（上限なし）
+  const allWrongN = myQs.filter(isAllWrong).length;
+  const parts = { answers: fresh * EXP.fresh + (correct - fresh) * EXP.ok + (answered - correct) * EXP.ng, posts: postPts, favs: favRecv * EXP.fav, retry, penalty: -allWrongN * EXP.allWrong };
+  return { total: Math.max(0, parts.answers + parts.posts + parts.favs + parts.retry + parts.penalty), parts, posts: myQs.length, favRecv, answered, allWrongN };
 }
-// Lv L に必要な累計EXP（序盤はサクサク、Lv20＝306EXP。Lv20以降は20EXPごと）
-const needFor = L => L <= 1 ? 0 : L <= MAX_LV ? Math.round(goalExp() * Math.pow((L - 1) / (MAX_LV - 1), 1.3)) : goalExp() + (L - MAX_LV) * Math.max(5, basePerDay());
+// Lv L に必要な累計EXP（序盤はサクサク、Lv24＝基準ペース17日分。Lv24以降は1日分ごと）
+const needFor = L => L <= 1 ? 0 : L <= TOP_LV ? Math.round(goalExp() * Math.pow((L - 1) / (TOP_LV - 1), 1.3)) : goalExp() + (L - TOP_LV) * Math.max(5, basePerDay());
 function levelOf(exp) { let L = 1; while (exp >= needFor(L + 1)) L++; return { L, cur: exp - needFor(L), next: needFor(L + 1) - needFor(L) }; }
-function paceLv(d) { const n = Math.min(BOSSES.length, campaignDay(d)); return n < 1 ? 1 : levelOf(basePerDay() * n).L; } // その日の目標Lv
+function paceLv(d) { const n = Math.min(CAMPAIGN_DAYS, dayNum(d) - dayNum(CAMPAIGN_START) + 1); return n < 1 ? 1 : levelOf(basePerDay() * n).L; } // その日の目標Lv
 const titleOf = L => TITLES.find(([l]) => L >= l)[1];
 
 function streakOf() {
@@ -787,13 +875,97 @@ const GEAR = [ // [解放Lv, 称号, 解放される装備]
 ];
 const tierOf = L => GEAR.filter(([lv]) => L >= lv).length; // 1〜8
 
+// Lv20以上は称号ごとに特別なデザイン
+function heroTopSVG(L, size) {
+  const hero = L >= 21, guard = L >= 22, god = L >= 24;
+  const star = (x, y, r, c) => `<path d="M${x} ${y - r} L${x + r * .28} ${y - r * .28} L${x + r} ${y} L${x + r * .28} ${y + r * .28} L${x} ${y + r} L${x - r * .28} ${y + r * .28} L${x - r} ${y} L${x - r * .28} ${y - r * .28} Z" fill="${c}"/>`;
+  const rays = (c, n, len, op) => [...Array(n)].map((_, i) => { const a = i / n * Math.PI * 2;
+    return `<path d="M50 60 L${50 + Math.cos(a - .06) * len} ${60 + Math.sin(a - .06) * len} L${50 + Math.cos(a + .06) * len} ${60 + Math.sin(a + .06) * len} Z" fill="${c}" opacity="${op}"/>`; }).join("");
+  let g = "";
+  // 背景のオーラ
+  if (god) g += ["#f87171","#fbbf24","#4ade80","#60a5fa","#a78bfa"].map((c, i) => `<circle cx="50" cy="60" r="${52 - i * 5}" fill="none" stroke="${c}" stroke-width="2.5" opacity=".7"/>`).join("") + rays("#fff", 16, 56, .5);
+  else if (guard) g += `<circle cx="50" cy="60" r="50" fill="#cffafe" opacity=".7"/>` + rays("#22d3ee", 12, 54, .35) + `<circle cx="50" cy="60" r="40" fill="none" stroke="#67e8f9" stroke-width="2" stroke-dasharray="4 3"/>`;
+  else if (hero) g += `<circle cx="50" cy="60" r="50" fill="#e0e7ff" opacity=".8"/>` + rays("#a78bfa", 14, 54, .4);
+  else g += `<circle cx="50" cy="60" r="50" fill="#fef3c7" opacity=".9"/>` + rays("#fbbf24", 12, 54, .45);
+  // 翼
+  if (guard && !god) g += `<path d="M36 64 Q2 30 -2 62 Q8 58 4 74 Q16 66 12 84 Q24 74 36 82 Z M64 64 Q98 30 102 62 Q92 58 96 74 Q84 66 88 84 Q76 74 64 82 Z" fill="#fcd34d" stroke="#b45309" stroke-width="2"/>
+    <path d="M30 64 Q14 52 8 64 M70 64 Q86 52 92 64" stroke="#b45309" stroke-width="1.5" fill="none"/>`;
+  if (god) g += `<path d="M36 62 Q0 20 -4 58 Q6 54 2 72 Q14 64 10 84 Q24 72 36 80 Z M64 62 Q100 20 104 58 Q94 54 98 72 Q86 64 90 84 Q76 72 64 80 Z" fill="#fff" stroke="#facc15" stroke-width="2.5"/>`;
+  // マント
+  const cape = god ? "#312e81" : guard ? "#1e3a8a" : hero ? "#7e22ce" : "#dc2626";
+  g += `<path d="M30 62 Q16 98 22 114 L78 114 Q84 98 70 62 Z" fill="${cape}"/>`;
+  if (hero && !guard) g += `<path d="M22 112 L78 112 L78 106 Q50 110 22 106 Z" fill="#fff"/>${[30, 42, 54, 66].map(x => `<circle cx="${x}" cy="109" r="1.4" fill="#111"/>`).join("")}`;
+  if (god) g += [[28, 92], [36, 104], [66, 96], [72, 108], [50, 106]].map(([x, y]) => star(x, y, 2.5, "#fde68a")).join("");
+  // 足
+  g += `<rect x="38" y="90" width="10" height="18" rx="3" fill="${god ? "#f8fafc" : "#4b5563"}"/><rect x="52" y="90" width="10" height="18" rx="3" fill="${god ? "#f8fafc" : "#4b5563"}"/>
+        <rect x="36" y="104" width="14" height="7" rx="3" fill="#b45309"/><rect x="50" y="104" width="14" height="7" rx="3" fill="#b45309"/>`;
+  // 体
+  const body = god ? "#ffffff" : guard ? "#e5e7eb" : "#f2c94c", trim = god ? "#facc15" : guard ? "#2563eb" : "#b7861b";
+  g += `<rect x="32" y="59" width="36" height="36" rx="10" fill="${body}" stroke="${trim}" stroke-width="2.5"/>
+        <rect x="32" y="82" width="36" height="5" fill="${trim}"/>
+        <path d="M40 64 L50 74 L60 64" stroke="${trim}" stroke-width="2" fill="none"/>
+        <circle cx="50" cy="77" r="3.5" fill="${god ? "#a78bfa" : guard ? "#38bdf8" : hero ? "#a855f7" : "#ef4444"}" stroke="#fff" stroke-width="1"/>`;
+  g += `<circle cx="31" cy="64" r="6" fill="${body}" stroke="${trim}" stroke-width="2"/><circle cx="69" cy="64" r="6" fill="${body}" stroke="${trim}" stroke-width="2"/>`;
+  // 頭
+  g += `<circle cx="50" cy="40" r="19" fill="#f6d2b4"/>
+        <path d="M31 38 Q32 18 50 18 Q68 18 69 38 Q60 28 50 30 Q40 28 31 38 Z" fill="${god ? "#fef3c7" : "#4a3424"}"/>
+        <circle cx="43" cy="42" r="2.6" fill="#222"/><circle cx="57" cy="42" r="2.6" fill="#222"/>
+        <circle cx="44" cy="41" r=".9" fill="#fff"/><circle cx="58" cy="41" r=".9" fill="#fff"/>
+        <path d="M44 50 Q50 55 56 50" stroke="#a0523d" stroke-width="2" fill="none" stroke-linecap="round"/>
+        <circle cx="39" cy="48" r="3" fill="#f9a8a8" opacity=".6"/><circle cx="61" cy="48" r="3" fill="#f9a8a8" opacity=".6"/>`;
+  // かぶりもの
+  if (god) g += `<ellipse cx="50" cy="6" rx="17" ry="4.5" fill="none" stroke="#facc15" stroke-width="3.5"/>
+      <path d="M31 30 Q28 22 34 18 M33 26 Q28 22 30 16 M69 30 Q72 22 66 18 M67 26 Q72 22 70 16" stroke="#16a34a" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path d="M33 28 Q50 20 67 28" stroke="#facc15" stroke-width="3" fill="none"/>`;
+  else if (guard) g += `<path d="M30 36 Q30 14 50 14 Q70 14 70 36 L66 36 Q64 24 50 23 Q36 24 34 36 Z" fill="#e5e7eb" stroke="#2563eb" stroke-width="2"/>
+      <path d="M30 28 Q16 20 14 10 Q24 16 32 22 Z M70 28 Q84 20 86 10 Q76 16 68 22 Z" fill="#fff" stroke="#94a3b8" stroke-width="1.5"/>
+      <circle cx="50" cy="20" r="4" fill="#38bdf8" stroke="#fff" stroke-width="1.5"/>`;
+  else if (hero) g += `<path d="M30 26 L32 2 L41 16 L50 -2 L59 16 L68 2 L70 26 Z" fill="#facc15" stroke="#a16207" stroke-width="2"/>
+      <rect x="30" y="22" width="40" height="6" rx="2" fill="#7e22ce"/>
+      <circle cx="50" cy="10" r="3" fill="#ef4444"/><circle cx="40" cy="15" r="2.2" fill="#3b82f6"/><circle cx="60" cy="15" r="2.2" fill="#22c55e"/>`;
+  else g += `<path d="M34 22 L38 6 L45 16 L50 2 L55 16 L62 6 L66 22 Z" fill="#facc15" stroke="#a16207" stroke-width="2"/><circle cx="50" cy="14" r="2.5" fill="#ef4444"/>`;
+  // 右手：剣（神は本）
+  if (god) {
+    g += `<circle cx="80" cy="70" r="16" fill="#fef9c3" opacity=".7"/>
+      <path d="M68 66 L80 62 L92 66 L92 82 L80 78 L68 82 Z" fill="#fff" stroke="#a16207" stroke-width="2"/>
+      <path d="M80 62 L80 78" stroke="#a16207" stroke-width="2"/>
+      <path d="M71 69 H78 M71 73 H78 M83 69 H90 M83 73 H90" stroke="#94a3b8" stroke-width="1.2"/>
+      ${star(80, 54, 4, "#facc15")}${star(92, 58, 2.5, "#fde68a")}`;
+  } else {
+    const blade = guard ? "#a5f3fc" : hero ? "#e9d5ff" : "#bae6fd", glow = guard ? "#22d3ee" : hero ? "#a855f7" : "#7dd3fc", top = hero ? 26 : 34;
+    g += `<path d="M81 86 L81 ${top}" stroke="${glow}" stroke-width="14" stroke-linecap="round" opacity=".35"/>
+      <path d="M81 84 L81 ${top}" stroke="${blade}" stroke-width="7" stroke-linecap="round"/>
+      <path d="M81 ${top + 2} L81 82" stroke="#fff" stroke-width="2" opacity=".8"/>
+      <path d="M71 84 L91 84" stroke="#b7861b" stroke-width="5" stroke-linecap="round"/><circle cx="81" cy="84" r="3" fill="#ef4444"/>
+      <path d="M81 86 L81 95" stroke="#6b4524" stroke-width="5" stroke-linecap="round"/>`;
+  }
+  g += `<circle cx="72" cy="88" r="5" fill="#f6d2b4"/>`;
+  // 左手：盾
+  if (!god) {
+    const big = guard;
+    const sx = big ? 8 : 12, sw = big ? 28 : 22;
+    g += `<path d="M${sx} 62 L${sx + sw} 62 L${sx + sw} 82 Q${sx + sw} 98 ${sx + sw / 2} 104 Q${sx} 98 ${sx} 82 Z" fill="${guard ? "#1d4ed8" : "#f2c94c"}" stroke="${guard ? "#facc15" : "#a16207"}" stroke-width="3"/>`;
+    g += guard ? `<text x="${sx + sw / 2}" y="88" text-anchor="middle" font-size="11" font-weight="900" fill="#facc15">DX</text>`
+               : `<path d="M${sx + sw / 2} 67 L${sx + sw / 2} 96 M${sx + 4} 79 L${sx + sw - 4} 79" stroke="${hero ? "#7e22ce" : "#dc2626"}" stroke-width="3"/>`;
+  } else {
+    g += `<circle cx="22" cy="78" r="7" fill="#c4b5fd" opacity=".85"/><circle cx="20" cy="76" r="2" fill="#fff"/><circle cx="28" cy="88" r="5" fill="#f6d2b4"/>`;
+  }
+  // きらめき
+  const sp = god ? [[10, 20], [90, 18], [6, 50], [94, 44], [16, 104], [86, 100]] : guard ? [[10, 22], [90, 20], [8, 100], [92, 98]] : hero ? [[12, 24], [88, 22], [92, 100]] : [[14, 24], [86, 26]];
+  g += sp.map(([x, y]) => star(x, y, god ? 4 : 3.5, god ? "#fff" : "#fde047")).join("");
+  return `<svg viewBox="-6 -8 112 126" width="${size}" height="${size * 1.125}" xmlns="http://www.w3.org/2000/svg" aria-label="Lv${L}のアバター">${g}</svg>`;
+}
+
 function heroSVG(L, size = 64) {
+  if (L >= 20) return heroTopSVG(L, size);
   const t = tierOf(L);
   const body = t >= 7 ? "#f2c94c" : t >= 5 ? "#c3cad6" : t >= 3 ? "#a0703f" : "#8fb3d9";
   const bodyDark = t >= 7 ? "#b7861b" : t >= 5 ? "#7b8494" : t >= 3 ? "#6b4524" : "#5a7fa6";
   const cape = t >= 7 ? "#dc2626" : t >= 6 ? "#7c3aed" : t >= 5 ? "#2563eb" : null;
   let svg = "";
-  if (t >= 8) svg += `<circle cx="50" cy="62" r="48" fill="#fde68a" opacity=".55"/><circle cx="50" cy="62" r="38" fill="#fef3c7" opacity=".6"/>`;
+  if (L >= 22) svg += `<path d="M34 66 Q4 40 2 70 Q12 66 10 82 Q20 74 34 80 Z M66 66 Q96 40 98 70 Q88 66 90 82 Q80 74 66 80 Z" fill="#fff" stroke="#facc15" stroke-width="2"/>`; // DXの守護神：翼
+  if (t >= 8) svg += `<circle cx="50" cy="62" r="48" fill="${L >= 21 ? "#bfdbfe" : "#fde68a"}" opacity=".55"/><circle cx="50" cy="62" r="38" fill="${L >= 21 ? "#e0f2fe" : "#fef3c7"}" opacity=".6"/>`;
+  if (L >= 24) svg += `<ellipse cx="50" cy="4" rx="16" ry="4" fill="none" stroke="#facc15" stroke-width="3"/>`; // クイズの神：光の輪
   if (cape) svg += `<path d="M34 62 Q24 96 28 112 L72 112 Q76 96 66 62 Z" fill="${cape}"/>`;
   // 足
   svg += `<rect x="38" y="90" width="10" height="18" rx="3" fill="#4b5563"/><rect x="52" y="90" width="10" height="18" rx="3" fill="#4b5563"/>
@@ -845,9 +1017,27 @@ function checkEvents() {
       newTier ? [heroEl(lv, 96), h("div", { class:"unlock" }, "🎁 新しい装備：" + GEAR[tierOf(lv) - 1][2])] : heroEl(lv, 64));
   }
   S.lastLv = lv;
-  const b = bossState(todayJST()), dead = !!b && b.hp === 0;
-  if (S.bossDead === false && dead) celebrate(b.m.rank === "last" ? "全ボス制覇！" : "討伐成功！", `チームで ${b.m.name} を倒した！`);
-  S.bossDead = dead;
+  const bt = battle();
+  if (bt.phase === "chain") {
+    if (S.lastKills != null && bt.kills > S.lastKills) {
+      const prev = chainBoss(bt.kills - 1, bt.members).m;
+      const art = h("div", { class:"boss-art dead", style:"animation:none" }); art.innerHTML = monsterSVG(prev, true, 110);
+      celebrate("討伐成功！", `チームで ${prev.name} を倒した！ 次のボスが現れた…！`, art);
+    }
+    S.lastKills = bt.kills;
+  }
+  if (inCampaign(todayJST()) || bt.phase === "final") {
+    const t = todayJST(), y = new Date((dayNum(t) - 1) * 864e5).toISOString().slice(0, 10);
+    for (const d of [y, t]) {
+      if (d < CAMPAIGN_START || d > FINAL_DAY) continue;
+      const ok = bonusInfo(d).ok;
+      if (S.bonusSeen[d] === false && ok) celebrate("全員達成！", `${d === t ? "今日" : fmtDate(d)}のダメージが${BONUS_RATE}倍になった！🔥`);
+      S.bonusSeen[d] = ok;
+    }
+  }
+  const finDead = bt.phase === "final" && bt.fin.hp === 0;
+  if (S.bossDead === false && finDead) celebrate("全ボス制覇！", `チームで ${FINAL_BOSS.name} を倒した！ 明日の本番もこの調子で！`);
+  S.bossDead = bt.phase === "final" ? finDead : S.bossDead;
 }
 
 function celebrate(title, msg, extra) {
@@ -1037,37 +1227,199 @@ function monsterSVG(m, dead, size = 170) {
       ${eyes(86, 114, 66, 10, { glow: dead ? null : "#ef4444" })}${mouth(100, 84, 14)}
       <path d="M72 42 L76 12 L88 30 L100 4 L112 30 L124 12 L128 42 Z" fill="#facc15" stroke="#a16207" stroke-width="3"/>
       <circle cx="100" cy="26" r="4" fill="#ef4444"/>
-      ${badge(100, 142, 14)}`
+      ${badge(100, 142, 14)}`,
+    virus: () => `${shadow}
+      ${[...Array(12)].map((_, i) => { const a = i / 12 * Math.PI * 2, x1 = 100 + Math.cos(a) * 52, y1 = 100 + Math.sin(a) * 52, x2 = 100 + Math.cos(a) * 72, y2 = 100 + Math.sin(a) * 72;
+        return `<path d="M${x1} ${y1} L${x2} ${y2}" stroke="${D}" stroke-width="6" stroke-linecap="round"/><circle cx="${x2}" cy="${y2}" r="8" fill="${C}" stroke="${D}" stroke-width="3"/>`; }).join("")}
+      <circle cx="100" cy="100" r="54" fill="${C}" ${S}/>
+      <circle cx="72" cy="128" r="6" fill="${D}" opacity=".3"/><circle cx="132" cy="80" r="5" fill="${D}" opacity=".3"/><circle cx="126" cy="132" r="7" fill="${D}" opacity=".3"/>
+      ${eyes(84, 116, 92, 11)}${mouth(100, 114, 16)}${badge(100, 140, 10)}`,
+    mail: () => `${shadow}
+      <path d="M60 150 l-12 26 M80 152 l-6 26 M120 152 l6 26 M140 150 l12 26" stroke="${D}" stroke-width="6" stroke-linecap="round"/>
+      <rect x="30" y="56" width="140" height="98" rx="10" fill="${C}" ${S}/>
+      <path d="M30 60 L100 118 L170 60" fill="none" stroke="${D}" stroke-width="4" stroke-linejoin="round"/>
+      ${eyes(78, 122, 88, 10)}${mouth(100, 128, 14)}
+      <circle cx="160" cy="58" r="16" fill="#ef4444" stroke="#fff" stroke-width="3"/><text x="160" y="64" text-anchor="middle" font-size="16" font-weight="900" fill="#fff">99</text>`,
+    cloud: () => `${shadow}
+      <path d="M70 146 l-10 22 l12 -4 l-8 20 M130 146 l-10 22 l12 -4 l-8 20" stroke="#facc15" stroke-width="5" fill="none" stroke-linejoin="round"/>
+      <path d="M50 140 Q20 140 24 112 Q26 88 54 90 Q56 54 92 56 Q118 40 138 62 Q172 58 172 92 Q190 102 182 124 Q176 142 150 140 Z" fill="${C}" ${S}/>
+      ${eyes(80, 120, 100, 11)}${mouth(100, 122, 16)}${badge(150, 112, 10)}`,
+    printer: () => `${shadow}
+      <rect x="64" y="24" width="72" height="44" fill="#fff" stroke="${D}" stroke-width="3"/>
+      <path d="M74 36 H126 M74 46 H120 M74 56 H110" stroke="${D}" stroke-width="2" opacity=".4"/>
+      <rect x="30" y="64" width="140" height="80" rx="12" fill="${C}" ${S}/>
+      <rect x="54" y="132" width="92" height="12" fill="${D}"/>
+      <path d="M64 144 L60 176 L140 176 L136 144 Z" fill="#fff" stroke="${D}" stroke-width="3" transform="rotate(-8 100 160)"/>
+      <path d="M70 156 l10 -6 l10 6 l10 -6 l10 6" stroke="#ef4444" stroke-width="2" fill="none" transform="rotate(-8 100 160)"/>
+      ${eyes(76, 124, 96, 10)}${mouth(100, 116, 14)}<circle cx="154" cy="78" r="5" fill="${dead ? "#9ca3af" : "#ef4444"}"/>`,
+    grid: () => `${shadow}
+      <path d="M40 64 L64 44 H170 L146 64 Z" fill="${C}" ${S} style="filter:brightness(1.15)"/>
+      <path d="M146 64 L170 44 V150 L146 172 Z" fill="${D}" ${S}/>
+      <rect x="40" y="64" width="106" height="108" fill="#fff" ${S}/>
+      ${[0, 1, 2, 3].map(i => `<path d="M40 ${82 + i * 22} H146" stroke="${C}" stroke-width="2"/>`).join("")}
+      ${[0, 1, 2].map(i => `<path d="M${66 + i * 26} 64 V172" stroke="${C}" stroke-width="2"/>`).join("")}
+      <rect x="40" y="64" width="106" height="18" fill="${C}"/>
+      ${eyes(74, 112, 104, 10)}${mouth(93, 132, 14)}
+      <text x="56" y="160" font-size="12" font-weight="800" fill="#ef4444">#REF!</text>`,
+    fish: () => `${shadow}
+      <path d="M150 100 L190 70 L184 100 L190 130 Z" fill="${D}" ${S}/>
+      <ellipse cx="100" cy="100" rx="66" ry="46" fill="${C}" ${S}/>
+      <path d="M76 58 Q100 34 124 58" fill="${D}"/>
+      <path d="M70 140 Q66 160 80 168" stroke="#9ca3af" stroke-width="3" fill="none"/>
+      <path d="M100 20 V70 M100 70 Q100 84 88 80" stroke="#9ca3af" stroke-width="3" fill="none"/>
+      <rect x="84" y="4" width="32" height="18" rx="3" fill="#ef4444"/><text x="100" y="18" text-anchor="middle" font-size="11" font-weight="900" fill="#fff">URL</text>
+      ${eyes(64, 92, 92, 9)}${mouth(80, 116, 14)}`,
+    chest: () => `${shadow}
+      <path d="M36 92 Q36 52 100 52 Q164 52 164 92 Z" fill="${C}" ${S}/>
+      ${dead ? "" : `<path d="M44 96 L52 108 L60 96 L68 108 L76 96 L84 108 L92 96 L100 108 L108 96 L116 108 L124 96 L132 108 L140 96 L148 108 L156 96 Z" fill="#fff"/>`}
+      <rect x="36" y="${dead ? 92 : 108}" width="128" height="${dead ? 80 : 64}" rx="6" fill="${C}" ${S}/>
+      <path d="M36 92 H164 M70 52 V172 M130 52 V172" stroke="#facc15" stroke-width="6" opacity=".8"/>
+      <rect x="88" y="120" width="24" height="28" rx="4" fill="#facc15" stroke="#a16207" stroke-width="3"/><circle cx="100" cy="131" r="4" fill="#111"/>
+      ${eyes(78, 122, 72, 9, { glow: dead ? null : "#ef4444" })}`,
+    bug: () => `${shadow}
+      ${[0, 1, 2].map(i => `<path d="M64 ${100 + i * 22} L28 ${88 + i * 30} M136 ${100 + i * 22} L172 ${88 + i * 30}" stroke="${D}" stroke-width="6" stroke-linecap="round"/>`).join("")}
+      <ellipse cx="100" cy="120" rx="48" ry="56" fill="${C}" ${S}/>
+      <path d="M100 66 V176" stroke="${D}" stroke-width="3"/>
+      <circle cx="80" cy="130" r="8" fill="${D}" opacity=".5"/><circle cx="122" cy="146" r="6" fill="${D}" opacity=".5"/><circle cx="118" cy="112" r="7" fill="${D}" opacity=".5"/>
+      <circle cx="100" cy="64" r="28" fill="${D}" ${S}/>
+      <path d="M86 40 Q76 14 62 16 M114 40 Q124 14 138 16" stroke="${D}" stroke-width="4" fill="none" stroke-linecap="round"/>
+      ${eyes(88, 112, 62, 8, { pupil:"#ef4444", noBrow:true })}${dead ? "" : `<path d="M90 78 L110 78" stroke="#fff" stroke-width="3"/>`}`,
+    sticky: () => `${shadow}
+      <path d="M40 40 H160 V140 L136 164 H40 Z" fill="${C}" ${S} transform="rotate(-4 100 100)"/>
+      <path d="M136 164 V140 H160" fill="${D}" opacity=".35" transform="rotate(-4 100 100)"/>
+      <rect x="74" y="30" width="52" height="14" fill="#fff" opacity=".7" transform="rotate(-4 100 100)"/>
+      <text x="100" y="136" text-anchor="middle" font-size="15" font-weight="800" fill="${D}" font-family="monospace" transform="rotate(-4 100 100)">PW:1234</text>
+      ${eyes(78, 122, 84, 10)}${mouth(100, 104, 12, { noFang:true })}`,
+    phone: () => `${shadow}
+      <path d="M40 70 Q40 40 100 40 Q160 40 160 70 L150 84 L124 76 L122 64 L78 64 L76 76 L50 84 Z" fill="${D}" ${S}/>
+      <path d="M44 96 Q46 80 100 80 Q154 80 156 96 L168 166 H32 Z" fill="${C}" ${S}/>
+      <circle cx="100" cy="132" r="26" fill="#fff" stroke="${D}" stroke-width="3"/>
+      ${[...Array(8)].map((_, i) => { const a = i / 8 * Math.PI * 2; return `<circle cx="${100 + Math.cos(a) * 17}" cy="${132 + Math.sin(a) * 17}" r="3.5" fill="${D}"/>`; }).join("")}
+      ${eyes(72, 128, 104, 9)}${mouth(100, 166, 10, { noFang:true })}`,
+    clock: () => `${shadow}
+      <circle cx="56" cy="40" r="16" fill="${D}"/><circle cx="144" cy="40" r="16" fill="${D}"/>
+      <circle cx="100" cy="104" r="68" fill="${C}" ${S}/>
+      <circle cx="100" cy="104" r="54" fill="#fff" stroke="${D}" stroke-width="3"/>
+      ${[...Array(12)].map((_, i) => { const a = i / 12 * Math.PI * 2; return `<circle cx="${100 + Math.cos(a) * 46}" cy="${104 + Math.sin(a) * 46}" r="2.5" fill="${D}"/>`; }).join("")}
+      <path d="M100 104 L100 64 M100 104 L128 120" stroke="${D}" stroke-width="5" stroke-linecap="round"/>
+      ${eyes(78, 122, 92, 9)}${mouth(100, 134, 12)}
+      <text x="100" y="176" text-anchor="middle" font-size="13" font-weight="900" fill="#ef4444">23:59</text>`,
+    octopus: () => `${shadow}
+      ${[0, 1, 2, 3, 4, 5].map(i => `<path d="M${54 + i * 18} 130 Q${46 + i * 18} 160 ${60 + i * 18 + (i % 2 ? 10 : -10)} 178" stroke="${C}" stroke-width="12" fill="none" stroke-linecap="round"/>`).join("")}
+      <path d="M40 120 Q34 44 100 40 Q166 44 160 120 Q130 140 100 132 Q70 140 40 120 Z" fill="${C}" ${S}/>
+      ${[0, 1, 2].map(i => `<rect x="${150 + i * 6}" y="${130 + i * 14}" width="22" height="16" fill="#fff" stroke="${D}" stroke-width="2" transform="rotate(${15 + i * 10} 160 150)"/>`).join("")}
+      ${eyes(80, 120, 88, 11)}${mouth(100, 112, 12, { noFang:true })}${badge(100, 64, 9)}`,
+    robot: () => `${shadow}
+      <path d="M100 26 V12" stroke="${D}" stroke-width="4"/><circle cx="100" cy="10" r="6" fill="${dead ? "#9ca3af" : "#ef4444"}"/>
+      <rect x="60" y="26" width="80" height="58" rx="8" fill="${C}" ${S}/>
+      <rect x="70" y="38" width="60" height="30" rx="4" fill="#111827"/>
+      ${dead ? eyes(86, 114, 53, 7) : `<rect x="80" y="46" width="12" height="10" fill="#4ade80"/><rect x="108" y="46" width="12" height="10" fill="#4ade80"/>`}
+      <rect x="44" y="90" width="112" height="70" rx="8" fill="${C}" ${S}/>
+      <path d="M44 104 H20 V136 M156 104 H180 V136" stroke="${D}" stroke-width="10" fill="none" stroke-linecap="round"/>
+      <rect x="62" y="104" width="76" height="24" fill="#e5e7eb" stroke="${D}" stroke-width="2"/>
+      <text x="100" y="121" text-anchor="middle" font-size="12" font-weight="800" fill="#374151" font-family="monospace">Win95</text>
+      <rect x="64" y="160" width="20" height="18" fill="${D}"/><rect x="116" y="160" width="20" height="18" fill="${D}"/>
+      ${badge(100, 144, 9)}`,
+    plane: () => `${shadow}
+      <path d="M100 150 Q60 170 30 150" stroke="${D}" stroke-width="3" stroke-dasharray="6 6" fill="none"/>
+      <path d="M14 96 L186 40 L120 168 L96 118 Z" fill="${C}" ${S}/>
+      <path d="M96 118 L186 40 L84 104 Z" fill="${D}" opacity=".35"/>
+      <path d="M58 70 L48 40 L76 62 Z M130 52 L128 22 L148 48 Z" fill="${D}"/>
+      ${eyes(84, 116, 82, 9)}${mouth(100, 98, 11)}
+      <rect x="128" y="132" width="60" height="22" rx="4" fill="#ef4444"/><text x="158" y="148" text-anchor="middle" font-size="11" font-weight="900" fill="#fff">宛先ミス</text>`,
+    sofa: () => `${shadow}
+      <rect x="24" y="90" width="152" height="60" rx="16" fill="${D}" ${S}/>
+      <rect x="40" y="60" width="120" height="60" rx="18" fill="${C}" ${S}/>
+      <rect x="16" y="96" width="30" height="58" rx="12" fill="${C}" ${S}/><rect x="154" y="96" width="30" height="58" rx="12" fill="${C}" ${S}/>
+      <rect x="36" y="150" width="10" height="20" fill="${D}"/><rect x="154" y="150" width="10" height="20" fill="${D}"/>
+      ${eyes(80, 120, 84, 9, { sleepy: !dead && true })}${dead ? mouth(100, 104, 10) : `<path d="M88 104 Q100 112 112 104" stroke="#222" stroke-width="3" fill="none"/>`}
+      <rect x="66" y="112" width="68" height="40" rx="4" fill="#374151" stroke="#111" stroke-width="2"/>
+      <rect x="72" y="117" width="56" height="28" fill="${dead ? "#6b7280" : "#60a5fa"}"/>
+      <text x="100" y="135" text-anchor="middle" font-size="10" font-weight="800" fill="#fff">${dead ? "" : "離席中"}</text>
+      ${dead ? "" : `<text x="150" y="56" font-size="18" font-weight="900" fill="${D}">Zz</text>`}`,
+    car: () => `${shadow}
+      <path d="M30 128 Q30 104 52 100 L70 70 Q74 62 84 62 H128 Q138 62 144 72 L160 100 Q178 104 178 128 V146 H30 Z" fill="${C}" ${S}/>
+      <path d="M78 74 H124 L138 100 H66 Z" fill="#e0f2fe" stroke="${D}" stroke-width="3"/>
+      ${eyes(86, 118, 86, 8)}
+      ${dead ? mouth(104, 124, 14) : `<rect x="78" y="116" width="52" height="14" rx="6" fill="#3b0d0d"/><path d="M84 116 v8 M94 116 v8 M104 116 v8 M114 116 v8 M124 116 v8" stroke="#fff" stroke-width="3"/>`}
+      <circle cx="60" cy="148" r="16" fill="#111827"/><circle cx="148" cy="148" r="16" fill="#111827"/>
+      <circle cx="60" cy="148" r="6" fill="#9ca3af"/><circle cx="148" cy="148" r="6" fill="#9ca3af"/>
+      <rect x="150" y="40" width="40" height="52" rx="3" fill="#fff" stroke="${D}" stroke-width="3" transform="rotate(12 170 66)"/>
+      <rect x="162" y="34" width="16" height="8" rx="2" fill="${D}" transform="rotate(12 170 66)"/>
+      <path d="M158 54 H182 M158 64 H182 M158 74 H176" stroke="#94a3b8" stroke-width="2" transform="rotate(12 170 66)"/>`,
+    checker: () => `${shadow}
+      ${dead ? "" : `<circle cx="150" cy="40" r="10" fill="#fff" opacity=".8"/><circle cx="168" cy="26" r="7" fill="#fff" opacity=".6"/><circle cx="180" cy="12" r="5" fill="#fff" opacity=".5"/>`}
+      <rect x="62" y="40" width="76" height="136" rx="22" fill="${C}" ${S}/>
+      <rect x="132" y="56" width="26" height="16" rx="6" fill="${D}"/>
+      <rect x="74" y="56" width="52" height="34" rx="6" fill="#111827"/>
+      <text x="100" y="80" text-anchor="middle" font-size="16" font-weight="900" fill="${dead ? "#4ade80" : "#ef4444"}" font-family="monospace">${dead ? "0.00" : "0.15"}</text>
+      ${eyes(86, 114, 110, 8)}${mouth(100, 130, 10)}
+      <path d="M62 120 Q36 124 34 104 M138 120 Q164 124 166 104" stroke="${D}" stroke-width="9" fill="none" stroke-linecap="round"/>
+      ${badge(100, 154, 10)}`,
+    redpen: () => `${shadow}
+      <path d="M150 168 Q120 150 140 130 Q160 110 130 96" stroke="#ef4444" stroke-width="5" fill="none" stroke-linecap="round"/>
+      <path d="M70 30 L130 30 L130 150 L100 182 L70 150 Z" fill="${C}" ${S}/>
+      <path d="M70 150 L100 182 L130 150 Z" fill="#fde68a" stroke="${D}" stroke-width="3"/>
+      <path d="M92 172 L100 182 L108 172 Z" fill="#ef4444"/>
+      <rect x="70" y="30" width="60" height="22" fill="${D}"/>
+      <rect x="126" y="38" width="10" height="60" rx="4" fill="${D}"/>
+      ${eyes(88, 112, 84, 8)}${mouth(100, 106, 12)}
+      <text x="40" y="120" font-size="22" font-weight="900" fill="#ef4444" transform="rotate(-15 40 120)">NG</text>`,
+    judge: () => `${shadow}
+      <path d="M40 176 Q40 100 100 96 Q160 100 160 176 Z" fill="#111827" stroke="${D}" stroke-width="3"/>
+      <path d="M92 100 L100 140 L108 100 Z" fill="#fff"/>
+      <circle cx="100" cy="66" r="32" fill="${C}" ${S}/>
+      <path d="M64 70 Q60 30 100 30 Q140 30 136 70 Q140 92 128 100 Q132 74 120 60 Q100 48 80 60 Q68 74 72 100 Q60 92 64 70 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
+      ${eyes(88, 112, 66, 7)}${mouth(100, 84, 10, { noFang:true })}
+      <rect x="140" y="120" width="44" height="18" rx="4" fill="#92400e" transform="rotate(-30 162 129)"/>
+      <rect x="156" y="126" width="8" height="40" rx="3" fill="#78350f" transform="rotate(-30 162 129)"/>
+      <rect x="20" y="150" width="56" height="24" rx="4" fill="#fff" stroke="#ef4444" stroke-width="3" transform="rotate(-8 48 162)"/>
+      <text x="48" y="167" text-anchor="middle" font-size="13" font-weight="900" fill="#ef4444" transform="rotate(-8 48 162)">差し戻し</text>`,
+    suitcase: () => `${shadow}
+      <path d="M80 50 V30 Q80 22 88 22 H112 Q120 22 120 30 V50" stroke="${D}" stroke-width="8" fill="none"/>
+      <rect x="44" y="48" width="112" height="118" rx="16" fill="${C}" ${S}/>
+      <path d="M44 74 H156 M44 142 H156" stroke="${D}" stroke-width="3" opacity=".5"/>
+      <path d="M70 48 V166 M130 48 V166" stroke="${D}" stroke-width="3" opacity=".35"/>
+      <circle cx="64" cy="174" r="8" fill="#111827"/><circle cx="136" cy="174" r="8" fill="#111827"/>
+      <rect x="50" y="122" width="30" height="16" rx="3" fill="#fff" stroke="${D}" stroke-width="1.5" transform="rotate(-12 65 130)"/>
+      <text x="65" y="134" text-anchor="middle" font-size="9" font-weight="800" fill="#2563eb" transform="rotate(-12 65 130)">✈ JPN</text>
+      <circle cx="138" cy="128" r="11" fill="#fde047" stroke="${D}" stroke-width="1.5"/><text x="138" y="132" text-anchor="middle" font-size="9" font-weight="900" fill="#b91c1c">出張</text>
+      ${eyes(84, 116, 96, 9)}${mouth(100, 116, 14)}
+      ${dead ? "" : [[22, 60, -18], [170, 44, 14], [178, 96, 24]].map(([x, y, r]) => `<rect x="${x - 13}" y="${y - 9}" width="26" height="18" fill="#fff" stroke="#94a3b8" stroke-width="1.5" transform="rotate(${r} ${x} ${y})"/><text x="${x}" y="${y + 3}" text-anchor="middle" font-size="7" font-weight="800" fill="#475569" transform="rotate(${r} ${x} ${y})">領収書</text>`).join("")}`
   };
   const inner = (shapes[m.shape] || shapes.ghost)();
   return `<svg viewBox="0 0 200 190" width="${size}" height="${size * .95}" xmlns="http://www.w3.org/2000/svg" aria-label="${m.name}">${inner}</svg>`;
 }
 
-function campaignMap(today) {
-  const cur = campaignDay(today);
-  let won = 0;
-  const dots = BOSSES.map((m, i) => {
-    const d = dateOfDay(i + 1), b = bossState(d), n = i + 1;
-    let cls = "dot", label = String(new Date(dayNum(d) * 864e5).getUTCDate());
-    if (n < cur) { if (b.hp === 0) { cls += " won"; won++; } else cls += " lost"; }
-    else if (n === cur) { cls += " now"; if (b.hp === 0) { cls += " won"; won++; } }
+// 討伐マップ：30体＋ラスボス
+function campaignMap(bt) {
+  const ch = bt.phase === "chain" ? bt : bt.chain;
+  const kills = ch ? ch.kills : 0;
+  const dots = CHAIN.map((m, i) => {
+    let cls = "dot";
+    if (i < kills) cls += " won"; else if (i === kills && bt.phase === "chain") cls += " now";
     if (m.rank) cls += " " + m.rank;
-    return h("span", { class: cls, title: `${fmtDate(d)} ${m.name}` }, m.rank === "last" ? "👑" : label);
+    return h("span", { class: cls, title: `${i + 1}体目 ${i <= kills ? m.name : "？？？"}` }, String(i + 1));
   });
+  const finWon = bt.fin && bt.fin.hp === 0;
+  dots.push(h("span", { class: "dot last" + (finWon ? " won" : bt.phase === "final" ? " now" : ""), title: "12/17 ラスボス" }, "👑"));
   return h("div", {},
-    h("div", { class:"map" }, dots),
-    h("div", { class:"muted", style:"font-size:12px;margin-top:4px" }, `討伐 ${won} / ${BOSSES.length}　（12/17 最終決戦 → 12/18 テスト本番）`));
+    h("div", { class:"map map10" }, dots),
+    h("div", { class:"muted", style:"font-size:12px;margin-top:4px" },
+      `連戦 ${Math.min(kills, CHAIN.length)} / ${CHAIN.length}体討伐${kills > CHAIN.length ? `（★強化版 ${kills - CHAIN.length}体）` : ""}　｜　12/17 ラスボス → 12/18 テスト本番`));
 }
 
 // 点数ルールの説明（ボス画面・成績画面で共通）
 function rulesBox(title, open) {
   const rows = [
-    ["✏️", "出題する", `+${DMG.post}`, `+${EXP.post}`, `1日${POST_CAP}問まで点数あり`],
+    ["✏️", `出題する（1日${POST_CAP}問目まで）`, `+${DMG.post}`, `+${EXP.post}`, ""],
+    ["✏️", `出題する（${POST_CAP + 1}問目以降）`, `+${DMG.post2}`, `+${EXP.post2}`, "何問でもOK"],
     ["⭐", "自分の問題がお気に入りされる", "—", `+${EXP.fav}`, "1人につき"],
     ["⭕", "今日・昨日の問題に正解", `+${DMG.fresh}`, `+${EXP.fresh}`, "早く解くほどお得"],
     ["⭕", "それより前の問題に正解", `+${DMG.ok}`, `+${EXP.ok}`, ""],
     ["❌", "不正解", "0", "0", "解き直しで取り返せる"],
-    ["🔁", "間違えた問題を解き直して初めて正解", `+${DMG.retry1}`, `+${EXP.retry1}`, "1問1回だけ"]
+    ["🔁", "間違えた問題を解き直して初めて正解", `+${DMG.retry1}`, `+${EXP.retry1}`, "1問1回だけ"],
+    ["😵", "自分の問題が、他のメンバー全員に不正解", "—", EXP.allWrong ? `−${EXP.allWrong}` : "0", "問題や正解に誤りがないか見直そう"]
   ];
   S.rulesOpen ??= {};
   return h("details", { class:"rules", open: !!(S.rulesOpen[title] ?? open), ontoggle: e => { S.rulesOpen[title] = e.target.open; } },
@@ -1078,42 +1430,53 @@ function rulesBox(title, open) {
         h("td", {}, h("div", {}, ic + " " + act), note ? h("div", { class:"muted", style:"font-size:11px" }, note) : null),
         h("td", { class:"num" }, dmg), h("td", { class:"num" }, exp)))),
     h("ul", { class:"rnotes" },
-      h("li", {}, "⚔️ダメージ：チームでボスに与える攻撃。その日の問題への出題・回答と、その日の解き直しが、その日のボスに入ります。"),
+      h("li", {}, "⚔️ダメージ：チームでボスに与える攻撃。12/16までは積み上げ式で、ボスを倒すたびに次のボスが登場します（ダメージは持ち越し）。12/17はその日のダメージだけでラスボスと勝負します。"),
+      h("li", {}, `🔥全員達成ボーナス：その日に全員が1問以上出題し、全員がその日の他の人の問題を翌朝${BONUS_HOUR}時までに全部正解すると、その日のダメージが${BONUS_RATE}倍（1回目で間違えても解き直しで正解すればOK。EXPは変わりません）。お休みの人は管理者が対象外にできます。`),
       h("li", {}, "✨EXP：自分の経験値。たまるとレベルが上がり、アバターの装備が増えます。"),
-      h("li", {}, `目安：毎日「${TARGET_POSTS}問出題＋今日・昨日の問題に5問正解」で12/17にLv${MAX_LV}。`)));
+      h("li", {}, `目安：全員が毎日「${PACE_POSTS}問出題＋他の人の問題を全問正解」し、2日に1回は全員達成すると、12/16までに30体＋12/17にラスボスを撃破（ラスボスは全員達成が必要）。自分はLv${TOP_LV}「${titleOf(TOP_LV)}」。`)));
 }
 
 function bossCard() {
-  const t = todayJST(), b = bossState(t);
-  if (!b) {
-    const before = campaignDay(t) < 1;
-    const first = BOSSES[0];
-    const art = h("div", { class:"boss-art", style:"filter:brightness(0) opacity(.35)" }); art.innerHTML = monsterSVG(first, false, 120);
+  const t = todayJST(), bt = battle(t);
+  if (bt.phase === "before" || bt.phase === "after") {
+    const before = bt.phase === "before";
+    const art = h("div", { class:"boss-art", style:"filter:brightness(0) opacity(.35)" }); art.innerHTML = monsterSVG(CHAIN[0], false, 120);
     return h("section", { class:"card boss" },
       h("div", { class:"boss-head" }, h("span", { class:"muted" }, before ? "冒険の始まり" : "冒険の記録"),
         h("b", {}, before ? "12/1 開戦！" : t === "2026-12-18" ? "今日はテスト本番！" : "おつかれさまでした")),
       before ? art : null,
-      h("p", { class:"muted" }, before ? `あと${1 - campaignDay(t)}日で最初のボスが現れます。今のうちに問題を作っておこう！`
-        : t === "2026-12-18" ? "17日間の冒険の成果を本番で発揮しよう！ 🍀 健闘を祈ります" : "12/1〜12/17のボス討伐の記録です。"),
-      campaignMap(t));
+      h("p", { class:"muted" }, before ? `あと${dayNum(CAMPAIGN_START) - dayNum(t)}日で最初のボスが現れます。今のうちに問題を作っておこう！`
+        : (t === "2026-12-18" ? "17日間の冒険の成果を本番で発揮しよう！ 🍀 健闘を祈ります" : "12/1〜12/17の記録です。")
+          + `（連戦 ${bt.chain.kills}体討伐・ラスボス${bt.fin.hp === 0 ? "撃破！" : "は撃破ならず"}）`),
+      campaignMap(bt));
   }
-  const dead = b.hp === 0;
+  const fin = bt.phase === "final";
+  const m = fin ? bt.fin.m : bt.boss.m, maxHp = fin ? bt.fin.maxHp : bt.boss.maxHp, hp = fin ? bt.fin.hp : bt.hp;
+  const members = fin ? bt.fin.members : bt.members, today = fin ? bt.fin.today : bt.today;
+  const dead = hp === 0;
   const art = h("div", { class: "boss-art" + (dead ? " dead" : "") });
-  art.innerHTML = monsterSVG(b.m, dead);
+  art.innerHTML = monsterSVG(m, dead);
   if (dead) art.append(h("div", { class:"stamp" }, "討伐！"));
-  const ratio = b.hp / b.maxHp;
-  const tag = b.m.rank === "last" ? "ラスボス" : b.m.rank === "mid" ? "中ボス" : `${b.n}日目のボス`;
-  const myPosts = b.posters[uid()] || 0;
+  const ratio = hp / maxHp;
+  const tag = fin ? "ラスボス（12/17限定）" : `連戦 ${bt.kills + 1}体目${m.rank === "mid" ? "・中ボス" : ""}`;
+  const myPosts = today.posters[uid()] || 0;
   const tc = todayClear(), cleared = tc.total > 0 && tc.done === tc.total;
-  return h("section", { class:"card boss" + (b.m.rank ? " " + b.m.rank : "") },
-    h("div", { class:"boss-head" }, h("span", { class:"muted" }, `${fmtDate(t)} ${tag}`), h("b", {}, b.m.name)),
+  let nextEl = null;
+  if (!fin) {
+    const nx = chainBoss(bt.kills + 1, members);
+    const sil = h("span", { class:"hero", style:"filter:brightness(0) opacity(.3)" }); sil.innerHTML = monsterSVG(nx.m, false, 40);
+    nextEl = h("div", { class:"nextboss" }, sil, h("span", { class:"muted" }, `次のボス：${bt.kills + 2}体目（HP ${nx.maxHp}）${nx.m.rank === "mid" ? "・中ボス" : ""}`));
+  }
+  return h("section", { class:"card boss" + (m.rank ? " " + m.rank : "") },
+    h("div", { class:"boss-head" }, h("span", { class:"muted" }, `${fmtDate(t)} ${tag}`), h("b", {}, m.name)),
     art,
     h("div", { class:"hpbar" + (ratio <= .3 ? " low" : "") }, h("span", { style:`width:${ratio * 100}%` })),
     h("div", { class:"row", style:"justify-content:space-between;font-size:13px;margin-top:4px" },
-      h("b", {}, `HP ${b.hp} / ${b.maxHp}`, h("span", { class:"muted", style:"font-weight:400;font-size:11px" }, `（${b.members}人用）`)),
-      h("span", { class:"muted" }, dead ? "🎉 チームの勝利！" : `あと ${b.hp} ダメージ`)),
+      h("b", {}, `HP ${hp} / ${maxHp}`, h("span", { class:"muted", style:"font-weight:400;font-size:11px" }, `（${members}人用）`)),
+      h("span", { class:"muted" }, dead ? "🎉 チームの勝利！" : `あと ${hp} ダメージ`)),
+    nextEl,
     h("div", { class:"posters" }, activeUsers().map(u => {
-      const c = b.posters[u.id] || 0;
+      const c = today.posters[u.id] || 0;
       return h("span", { class: "pchip" + (c ? " on" : "") }, heroEl(levelOf(expOf(u.id).total).L, 18, c ? "" : "sleep"),
         (c ? "" : "💤 ") + u.name + (c > 1 ? ` ×${c}` : ""));
     })),
@@ -1123,17 +1486,38 @@ function bossCard() {
       h("span", { class: cleared ? "ok" : "" }, `今日の問題 ${tc.done}/${tc.total} ${cleared ? "✅" : ""}`),
       h("span", {}, `目標 Lv${paceLv(t)}`)),
     h("div", { class:"dmgrow" },
-      h("span", {}, "今日のダメージ"),
-      h("span", {}, `✏️出題 ${b.postPts}`), h("span", {}, `⭕正解 ${b.okPts}`), h("span", {}, `🔁解き直し ${b.retryDmg}`)),
+      h("span", {}, fin ? "12/17のダメージ" : "今日のダメージ"),
+      h("span", {}, `✏️出題 ${today.postPts}`), h("span", {}, `⭕正解 ${today.okPts}`), h("span", {}, `🔁解き直し ${today.retryDmg}`),
+      today.bonus ? h("span", { class:"x2" }, `🔥×${BONUS_RATE} → ${today.dmg}`) : null),
+    bonusPanel(t, fin),
+    h("p", { class:"muted", style:"font-size:11px;margin:6px 0 0" }, `全ボス制覇の目安：全員が1日${PACE_POSTS}問出題＋他の人の問題を全問正解し、2日に1回は全員達成（ダメージ${BONUS_RATE}倍）`),
     rulesBox("⚔️ ダメージとEXPのルール"),
-    campaignMap(t));
+    campaignMap(bt));
+}
+
+// 全員達成ボーナスの進み具合（昨日の分は朝9時まで表示）
+function bonusPanel(t, fin) {
+  const days = fin ? [FINAL_DAY] : [t];
+  const y = new Date((dayNum(t) - 1) * 864e5).toISOString().slice(0, 10);
+  if (!fin && y >= CAMPAIGN_START && nowMs() < bonusDeadline(y)) days.unshift(y);
+  return days.map(d => {
+    const b = bonusInfo(d), label = d === t ? "今日" : fmtDate(d);
+    if (b.ok) return h("div", { class:"bonus ok" }, `🔥 ${label}は全員達成！ ダメージ${BONUS_RATE}倍`);
+    if (!b.open) return h("div", { class:"bonus off" }, `${label}の全員達成ボーナスは締め切りました`);
+    const dl = new Date(b.deadline + 9 * 3600e3);
+    return h("div", { class:"bonus" },
+      h("b", {}, `🔥 ${label}の全員達成でダメージ${BONUS_RATE}倍`),
+      h("div", { class:"muted" }, "のこり：" + b.missing.map(x => x.u.name + "（" + [!x.posted ? "出題" : "", x.left ? `正解あと${x.left}問` : ""].filter(Boolean).join("・") + "）").join("　")),
+      h("div", { class:"muted", style:"font-size:11px" }, `締め切り：${fmtDate(dl.toISOString().slice(0, 10))} 朝${BONUS_HOUR}時`
+        + (b.absent.length ? `　／　お休み：${b.absent.map(id => S.users[id]?.name || "?").join("・")}` : "")));
+  });
 }
 
 /* ---------- 出題が途切れたときのお知らせ（本人の画面だけ） ---------- */
 const ALERT_DAYS = 3;   // 何日間出題がないとアラートを出すか（土日も数える）
 function postGap() {
   const t = todayJST();
-  if (!bossState(t)) return null;                           // 冒険期間中だけ
+  if (!inCampaign(t)) return null;                          // 冒険期間中だけ
   const mine = S.questions.filter(q => q.authorUid === uid());
   if (mine.some(q => q.date === t)) return null;            // 今日出題済みなら出さない
   const last = mine.map(q => q.date).sort().pop() || null;
@@ -1161,7 +1545,8 @@ function maybeGapPopup() {
   try { shown = shown || localStorage.getItem(key) === t; } catch (e) {}
   if (shown || document.querySelector(".celebrate")) return;
   S.gapShown = t; try { localStorage.setItem(key, t); } catch (e) {}
-  const b = bossState(t), e = expOf(uid()).total, goal = paceLv(t), need = Math.max(0, needFor(goal) - e);
+  const bt = battle(t), b = bt.phase === "final" ? bt.fin : { hp: bt.hp, maxHp: bt.boss?.maxHp };
+  const e = expOf(uid()).total, goal = paceLv(t), need = Math.max(0, needFor(goal) - e);
   const close = () => el.remove();
   const el = h("div", { class:"celebrate gap", onclick: ev => { if (ev.target === el) close(); } },
     h("div", { class:"cbox" },
@@ -1192,7 +1577,7 @@ function viewToday() {
     h("section", { class:"card" }, h("h2", {}, `あなたの出題（今日 ${mine.length}問）`),
       mine.map(qCard),
       h("button", { class: "btn" + (mine.length < TARGET_POSTS ? " primary" : ""), onclick: () => go("compose") },
-        mine.length === 0 ? "今日の1問目を作る（ノルマ）" : mine.length === 1 ? "2問目を作る（今日の目標）" : "＋ 追加で出題する（ボスに大ダメージ）")),
+        mine.length === 0 ? "今日の1問目を作る（ノルマ）" : mine.length < TARGET_POSTS ? `${mine.length + 1}問目を作る（今日の目標まであと${TARGET_POSTS - mine.length}問）` : "＋ 追加で出題する（ボスにダメージ）")),
     pastTodo ? h("section", { class:"card" },
       h("p", { class:"muted", style:"margin-top:0" }, `未回答の過去問が ${pastTodo} 問あります`),
       h("button", { class:"btn", onclick: () => { S.filters = { ...DEFAULT_FILTERS, status:"todo" }; go("list"); } }, "未回答の問題を見る")) : null
@@ -1324,8 +1709,8 @@ function viewCompose() {
     h("h2", {}, `今日の${n + 1}問目（${fmtDate(t)}）`),
     n === 0 ? h("p", { class:"muted", style:"margin:0 0 4px" }, `ノルマは1日1問、目標は1日${TARGET_POSTS}問です。`)
     : n < TARGET_POSTS ? h("p", { class:"quota-half" }, `✅ ノルマ（1問）達成！あと${TARGET_POSTS - n}問で今日の目標（${TARGET_POSTS}問）です。`)
-    : n < POST_CAP ? h("p", { class:"quota-done" }, `🎯 今日の目標（${TARGET_POSTS}問）達成！${POST_CAP}問目まではボスへのダメージ＋${DMG.post}、EXP＋${EXP.post}`)
-    : h("p", { class:"quota-done" }, `🎯 今日は${n}問出題済み！ これ以降の出題は点数なし（問題はみんなの練習になります）`),
+    : n < POST_CAP ? h("p", { class:"quota-done" }, `🎯 今日の目標（${TARGET_POSTS}問）達成！${POST_CAP}問目まではダメージ・EXPとも＋${DMG.post}`)
+    : h("p", { class:"quota-done" }, `🎯 今日は${n}問出題済み！ ${POST_CAP + 1}問目以降もダメージ＋${DMG.post2}・EXP＋${EXP.post2}が何問でも入ります（全ボス制覇の目安は1日${PACE_POSTS}問）`),
     h("label", { class:"f" }, "ジャンル"),
     h("select", { onchange: e => dr.genre = e.target.value }, GENRES.map(g => {
       const st = genreStats().find(r => r.g === g);
@@ -1373,7 +1758,7 @@ async function submitQuestion(e) {
       createdAt: serverTimestamp(), answerCount:0, correctCount:0, freshCount:0 });
     b.set(doc(db, "keys", id), { answer: dr.answer, explanation: dr.explanation.trim(), ...(dr.eImage ? { image: dr.eImage } : {}) });
     await b.commit();
-    S.draft = emptyDraft(); toast(prevN < POST_CAP ? `出題しました！ ボスに${DMG.post}ダメージ` : "出題しました！（今日の点数上限に達しています）"); go("today");
+    S.draft = emptyDraft(); toast(prevN < POST_CAP ? `出題しました！ ボスに${DMG.post}ダメージ・EXP+${EXP.post}` : `出題しました！ ボスに${DMG.post2}ダメージ・EXP+${EXP.post2}`); go("today");
   } catch (err) {
     console.error(err); toast("出題できませんでした（" + (err.code || "error") + "）");
     btn.disabled = false; btn.textContent = "出題する";
@@ -1465,6 +1850,7 @@ function viewDetail() {
     q.editCount ? h("div", { class:"edited" }, `✏️ ${fmtDateTime(q.editedAt?.toMillis?.())} に出題者が修正しました`,
       q.editCount > 1 ? `（${q.editCount}回目）` : "",
       my && my.at?.toMillis?.() < q.editedAt?.toMillis?.() ? h("div", { style:"font-size:11px" }, "※あなたは修正前に回答しています。問題文や選択肢が変わっている場合があります。") : null) : null,
+    mine && isAllWrong(q) ? h("div", { class:"allwrong" }, `😵 他のメンバー全員が不正解でした（出題者 −${EXP.allWrong}EXP）。問題文や正解に誤りがないか確認して、必要なら下の「問題を修正する」から直してください。`) : null,
     h("div", { class:"qtext" }, rich(q.text)),
     q.hasImage ? qImageEl(q) : null,
     h("div", { style:"margin:2px 0 4px" }, ratePill(q, true)),
@@ -1545,7 +1931,7 @@ async function postAnswer(q, choice) {
     const b = writeBatch(db);
     b.set(doc(db, "answers", aid), { qid:q.id, uid:uid(), name:nameOf(uid()), choice, correct, at: serverTimestamp() });
     const f = correct && isFresh(q.date, todayJST()) ? 1 : 0; // 今日・昨日の問題に正解
-    b.update(doc(db, "questions", q.id), { answerCount: increment(1), correctCount: increment(correct ? 1 : 0), freshCount: increment(f) });
+    b.update(doc(db, "questions", q.id), { answerCount: increment(1), correctCount: increment(correct ? 1 : 0), freshCount: increment(f), ["done." + uid()]: serverTimestamp(), ["firstOk." + uid()]: !!correct });
     b.update(doc(db, "users", uid()), { answered: increment(1), correct: increment(correct ? 1 : 0), fresh: increment(f), lastAid: aid });
     await b.commit();
   };
@@ -1789,6 +2175,27 @@ function membersCard() {
 
 /* 点数の設定（管理者のみ） */
 const isAdmin = () => DEMO || ADMIN_EMAILS.includes(S.user?.email);
+// お休みの設定：その日の全員達成ボーナスの対象から外す（管理者のみ）
+function absentCard() {
+  S.absentDay ??= todayJST();
+  const d = S.absentDay, list = new Set(S.absent[d] || []);
+  const toggle = async u => {
+    const next = new Set(list); next.has(u.id) ? next.delete(u.id) : next.add(u.id);
+    const days = { ...S.absent };
+    if (next.size) days[d] = [...next]; else delete days[d];
+    for (const k of Object.keys(days)) if (k < CAMPAIGN_START) delete days[k];
+    try { await setDoc(doc(db, "config", "absent"), { days }); toast(`${fmtDate(d)} ${u.name}さんを${next.has(u.id) ? "お休みにしました" : "対象に戻しました"}`); }
+    catch (e) { console.error(e); toast("保存できませんでした（ルールの更新が必要かもしれません）"); }
+  };
+  const inp = h("input", { type:"date", value:d, min:CAMPAIGN_START, max:FINAL_DAY, onchange: e => { S.absentDay = e.target.value || todayJST(); render(); } });
+  return h("section", { class:"card" },
+    h("h3", {}, "🏖 お休みの設定（全員達成ボーナス）"),
+    h("p", { class:"muted", style:"font-size:12px" }, "有給・出張などでいない人を、その日の全員達成の条件から外します。タップで切り替え。"),
+    h("div", { class:"row" }, inp),
+    h("div", { class:"posters" }, activeUsers().map(u => h("button", { class: "pchip" + (list.has(u.id) ? "" : " on"), onclick: () => toggle(u) },
+      (list.has(u.id) ? "🏖 " : "✅ ") + u.name))));
+}
+
 function settingsCard() {
   S.cfgDraft ??= JSON.parse(JSON.stringify({ ...CFG, bossHp: CFG.bossHp || BOSSES.map((m, i) => Math.round(baseHp(i + 1))) }));
   const dr = S.cfgDraft;
@@ -1798,10 +2205,10 @@ function settingsCard() {
   const save = async () => {
     const int = (v, lo, hi) => { const n = Number(v); return Number.isInteger(n) && n >= lo && n <= hi ? n : null; };
     const data = { dmg:{}, exp:{}, postCap: int(dr.postCap, 1, 50), bossHp: [] };
-    for (const k of ["post","fresh","ok","retry"]) { data.dmg[k] = int(dr.dmg[k], 0, 50); if (data.dmg[k] == null) return toast("ダメージは0〜50の整数で入力してください"); }
-    for (const k of ["post","fresh","ok","retry","fav"]) { data.exp[k] = int(dr.exp[k], 0, 50); if (data.exp[k] == null) return toast("EXPは0〜50の整数で入力してください"); }
+    for (const k of ["post","post2","fresh","ok","retry"]) { data.dmg[k] = int(dr.dmg[k], 0, 50); if (data.dmg[k] == null) return toast("ダメージは0〜50の整数で入力してください"); }
+    for (const k of ["post","post2","fresh","ok","retry","fav","allWrong"]) { data.exp[k] = int(dr.exp[k], 0, 50); if (data.exp[k] == null) return toast("EXPは0〜50の整数で入力してください"); }
     if (data.postCap == null) return toast("出題の上限は1〜50で入力してください");
-    for (let i = 0; i < BOSSES.length; i++) { const v = int(dr.bossHp[i], 5, 9999); if (v == null) return toast(`${i + 1}日目のボスのHPは5〜9999で入力してください`); data.bossHp.push(v); }
+    for (let i = 0; i < BOSSES.length; i++) { const v = int(dr.bossHp[i], 5, 9999); if (v == null) return toast(`${i < CHAIN.length ? i + 1 + "体目" : "ラスボス"}のHPは5〜9999で入力してください`); data.bossHp.push(v); }
     try { await setDoc(doc(db, "config", "points"), data); S.cfgDraft = null; toast("設定を保存しました（全員に反映）"); }
     catch (e) { console.error(e); toast("保存できませんでした（管理者のみ変更できます）"); }
   };
@@ -1811,21 +2218,24 @@ function settingsCard() {
       h("summary", {}, "⚙️ ゲームの設定（管理者のみ）"),
       h("div", { class:"sethead" }, "⚔️ ボスへのダメージ"),
       h("div", { class:"setgrid" },
-        row("✏️ 出題する", num(dr.dmg, "post")),
+        row("✏️ 出題する（切り替えまでの問題）", num(dr.dmg, "post")),
+        row("✏️ 出題する（それ以降の問題）", num(dr.dmg, "post2")),
         row("⭕ 今日・昨日の問題に正解", num(dr.dmg, "fresh")),
         row("⭕ それより前の問題に正解", num(dr.dmg, "ok")),
         row("🔁 解き直して初めて正解", num(dr.dmg, "retry"))),
       h("div", { class:"sethead" }, "✨ 自分のEXP"),
       h("div", { class:"setgrid" },
-        row("✏️ 出題する", num(dr.exp, "post")),
+        row("✏️ 出題する（切り替えまでの問題）", num(dr.exp, "post")),
+        row("✏️ 出題する（それ以降の問題）", num(dr.exp, "post2")),
         row("⭐ お気に入りされる", num(dr.exp, "fav")),
         row("⭕ 今日・昨日の問題に正解", num(dr.exp, "fresh")),
         row("⭕ それより前の問題に正解", num(dr.exp, "ok")),
-        row("🔁 解き直して初めて正解", num(dr.exp, "retry"))),
-      h("div", { class:"sethead" }, "📅 出題の点数が入る上限"),
-      h("div", { class:"setgrid" }, row("1日あたり（問）", num(dr, "postCap"))),
-      h("div", { class:"sethead" }, `👾 ボスのHP（${BASE_MEMBERS}人用。人数が増えると自動で比例して増えます）`),
-      h("div", { class:"setgrid" }, BOSSES.map((m, i) => row(`${fmtDate(dateOfDay(i + 1))} ${m.name}${m.rank === "last" ? "（ラスボス）" : m.rank ? "（中ボス）" : ""}`,
+        row("🔁 解き直して初めて正解", num(dr.exp, "retry")),
+        row("😵 自分の問題が他の全員に不正解（マイナス）", num(dr.exp, "allWrong"))),
+      h("div", { class:"sethead" }, "📅 出題の点数の切り替え（出題は何問でも点数あり）"),
+      h("div", { class:"setgrid" }, row("1日○問目までが「切り替えまでの問題」", num(dr, "postCap"))),
+      h("div", { class:"sethead" }, `👾 ボスのHP（${BASE_MEMBERS}人用。人数が増えると自動で比例して増えます。30体を倒したあとは★付きの強化版が出ます）`),
+      h("div", { class:"setgrid" }, BOSSES.map((m, i) => row(`${m.rank === "last" ? "12/17 ラスボス" : i + 1 + "体目"} ${m.name}${m.rank === "mid" ? "（中ボス）" : ""}`,
         num(dr.bossHp, i, 9999)))),
       h("p", { class:"muted", style:"font-size:11px;margin:8px 0" },
         "保存すると全員の画面にすぐ反映されます。これまでの出題・回答も新しい点数で計算し直されます。目標レベルのペースはEXPの点数に合わせて自動で変わります。"),
@@ -1993,13 +2403,13 @@ function viewStats() {
           h("div", {}, h("b", {}, titleOf(myLv.L)), h("span", { class:"muted", style:"font-size:13px" }, `　🔥 ${streakOf()}日連続`)),
           h("div", { class:"expbar" }, h("span", { style:`width:${myLv.cur / myLv.next * 100}%` })),
           h("div", { class:"muted", style:"font-size:12px" }, `EXP ${myE.total}（次のレベルまで あと${myLv.next - myLv.cur}）`))),
-      (() => { const t = todayJST(), n = campaignDay(t); if (n < 1 || n > BOSSES.length) return null;
+      (() => { const t = todayJST(); if (!inCampaign(t)) return null;
         const goal = paceLv(t), diff = myLv.L - goal;
         return h("p", { class: "pace " + (diff >= 0 ? "ok" : "ng") },
-          diff >= 0 ? `🏃 ペース順調！今日の目標Lv${goal}をクリア（12/17にLv${MAX_LV}「${titleOf(MAX_LV)}」が目標）`
-                    : `⏳ 今日の目標はLv${goal}（あと${needFor(goal) - myE.total}EXP）。毎日「${TARGET_POSTS}問出題＋今日・昨日の問題を解く」で12/17にLv${MAX_LV}！`); })(),
+          diff >= 0 ? `🏃 ペース順調！今日の目標Lv${goal}をクリア（12/17にLv${TOP_LV}「${titleOf(TOP_LV)}」が目標）`
+                    : `⏳ 今日の目標はLv${goal}（あと${needFor(goal) - myE.total}EXP）。毎日「${PACE_POSTS}問出題＋他の人の問題を全問正解」で12/17にLv${TOP_LV}！`); })(),
       h("p", { class:"muted", style:"font-size:12px;margin:8px 0 0" },
-        `内訳：出題 ${myE.parts.posts}／お気に入りされた ${myE.parts.favs}／正解 ${myE.parts.answers}／解き直し ${myE.parts.retry}`),
+        `内訳：出題 ${myE.parts.posts}／お気に入りされた ${myE.parts.favs}／正解 ${myE.parts.answers}／解き直し ${myE.parts.retry}` + (myE.allWrongN ? `／全員不正解の問題 ${myE.parts.penalty}（${myE.allWrongN}問）` : "")),
       rulesBox("✨ EXPのもらい方")),
 
     h("section", { class:"card" }, h("h2", {}, "装備コレクション"),
@@ -2010,7 +2420,9 @@ function viewStats() {
       })),
       (() => { const nx = GEAR.find(([lv]) => lv > myLv.L);
         return h("p", { class:"muted", style:"font-size:12px;margin:8px 0 0" },
-          nx ? `次の解放：Lv${nx[0]}で「${nx[2]}」（あと${needFor(nx[0]) - myE.total}EXP）` : "すべての装備を解放しました！"); })()),
+          nx ? `次の解放：Lv${nx[0]}で「${nx[2]}」（あと${needFor(nx[0]) - myE.total}EXP）`
+             : (() => { const nt = [...TITLES].reverse().find(([l]) => l > myLv.L);
+                 return nt ? `すべての装備を解放！ さらに上の称号：Lv${nt[0]}「${nt[1]}」（あと${needFor(nt[0]) - myE.total}EXP）` : `最高の称号「${TITLES[0][1]}」に到達しました！`; })()); })()),
 
     h("section", { class:"card" }, h("h2", {}, "あなたの成績"),
       h("div", { class:"tiles" },
@@ -2045,6 +2457,7 @@ function viewStats() {
             h("div", {}, h("div", {}, u.name + (u.id === uid() ? "（自分）" : "")), h("div", { class:"muted", style:"font-size:11px" }, titleOf(lv.L))))),
           h("td", {}, h("b", {}, lv.L)), h("td", {}, e.answered), h("td", {}, e.posts), h("td", {}, e.favRecv))))),
     isAdmin() ? membersCard() : null,
+    isAdmin() ? absentCard() : null,
     isAdmin() ? settingsCard() : null,
     h("section", { class:"card" }, h("h2", {}, "表示名"),
       h("div", { class:"row" }, nameInput, h("button", { class:"btn small", onclick: saveName }, "保存")),

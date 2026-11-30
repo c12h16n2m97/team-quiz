@@ -53,7 +53,13 @@ service cloud.firestore {
       // 回答と同時に回答数・正解数だけを +1（自分の問題は不可・1回だけ）
       allow update: if isMember()
         && resource.data.authorUid != me()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answerCount','correctCount','freshCount'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answerCount','correctCount','freshCount','done','firstOk'])
+        // 全員達成ボーナス用：回答した人と時刻（自分の分だけ、サーバーの時刻で追加）
+        && request.resource.data.get('done', {}).diff(resource.data.get('done', {})).affectedKeys() == [me()].toSet()
+        && request.resource.data.done[me()] == request.time
+        // 1回目の回答が正解だったか（回答の記録と同じ値だけ）
+        && request.resource.data.get('firstOk', {}).diff(resource.data.get('firstOk', {})).affectedKeys() == [me()].toSet()
+        && request.resource.data.firstOk[me()] == (getAfter(aPath(qid + '_' + me())).data.correct == true)
         // 「今日・昨日の問題に正解」の数は、正解したときだけ +1 できる
         && request.resource.data.get('freshCount', 0) - resource.data.get('freshCount', 0)
              in [0, request.resource.data.correctCount - resource.data.correctCount]
@@ -62,6 +68,19 @@ service cloud.firestore {
         && request.resource.data.answerCount == resource.data.answerCount + 1
         && request.resource.data.correctCount == resource.data.correctCount
              + (getAfter(aPath(qid + '_' + me())).data.correct == true ? 1 : 0);
+
+      // 出題者による修正（問題文・選択肢・ジャンル）。修正日時と回数を必ず記録する
+      allow update: if isMember()
+        && resource.data.authorUid == me()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text','choices','genre','editedAt','editCount'])
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 1000
+        && request.resource.data.choices is list
+        && request.resource.data.choices.size() == 4
+        && request.resource.data.genre is string
+        && request.resource.data.editedAt == request.time
+        && request.resource.data.editCount == resource.data.get('editCount', 0) + 1;
 
       // 誰も回答していない自分の問題だけ削除できる
       allow delete: if isMember()
@@ -85,6 +104,17 @@ service cloud.firestore {
         && request.resource.data.answer <= 3
         && request.resource.data.explanation is string
         && request.resource.data.explanation.size() <= 2000;
+      // 出題者による修正：解説はいつでも。正解は、まだ誰も回答していないときだけ変えられる
+      allow update: if isMember()
+        && get(qPath(qid)).data.authorUid == me()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['explanation','answer'])
+        && request.resource.data.explanation is string
+        && request.resource.data.explanation.size() <= 2000
+        && (request.resource.data.answer == resource.data.answer
+            || (get(qPath(qid)).data.answerCount == 0
+                && request.resource.data.answer is int
+                && request.resource.data.answer >= 0
+                && request.resource.data.answer <= 3));
       allow delete: if isMember()
         && get(qPath(qid)).data.authorUid == me()
         && get(qPath(qid)).data.answerCount == 0;
@@ -160,15 +190,23 @@ service cloud.firestore {
     function pt(v) { return v is int && v >= 0 && v <= 50; }
     match /config/{id} {
       allow read: if isMember();
+      // お休みの設定（全員達成ボーナスの対象外）
+      allow write: if isAdmin()
+        && id == 'absent'
+        && request.resource.data.keys().hasOnly(['days'])
+        && request.resource.data.days is map
+        && request.resource.data.days.size() <= 40;
       allow write: if isAdmin()
         && id == 'points'
         && request.resource.data.keys().hasOnly(['dmg','exp','postCap','bossHp'])
-        && request.resource.data.dmg.keys().hasOnly(['post','fresh','ok','retry'])
+        && request.resource.data.dmg.keys().hasOnly(['post','post2','fresh','ok','retry'])
         && pt(request.resource.data.dmg.post) && pt(request.resource.data.dmg.fresh)
         && pt(request.resource.data.dmg.ok) && pt(request.resource.data.dmg.retry)
-        && request.resource.data.exp.keys().hasOnly(['post','fresh','ok','retry','fav'])
+        && request.resource.data.exp.keys().hasOnly(['post','post2','fresh','ok','retry','fav','allWrong'])
         && pt(request.resource.data.exp.post) && pt(request.resource.data.exp.fresh)
         && pt(request.resource.data.exp.ok) && pt(request.resource.data.exp.retry) && pt(request.resource.data.exp.fav)
+        && pt(request.resource.data.exp.get('allWrong', 0))
+        && pt(request.resource.data.dmg.get('post2', 0)) && pt(request.resource.data.exp.get('post2', 0))
         && pt(request.resource.data.postCap) && request.resource.data.postCap >= 1
         && (!('bossHp' in request.resource.data)
             || (request.resource.data.bossHp is list && request.resource.data.bossHp.size() <= 40));
