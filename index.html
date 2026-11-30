@@ -1,0 +1,2005 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)">
+<title>チーム4択クイズ</title>
+<style>
+:root{--page:#ffffff;--bg:#f6f7f9;--card:#ffffff;--text:#1d2129;--muted:#6b7280;--line:#e6e8eb;--primary:#2563eb;--ok:#16a34a;--ng:#dc2626;--chip:#eef2ff;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--page:#0f1115;--bg:#1b1e24;--card:#16191e;--text:#e8eaed;--muted:#9aa0a6;--line:#2c3038;--primary:#5b8cff;--ok:#34c759;--ng:#ff5a52;--chip:#232a3d}}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;background:var(--page);color:var(--text);font-size:16px;line-height:1.6;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:10px 16px;padding-top:calc(10px + env(safe-area-inset-top));display:flex;justify-content:space-between;align-items:center}
+header h1{font-size:17px;margin:0}
+#me{font-size:13px;color:var(--muted)}
+main{max-width:640px;margin:0 auto;padding:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(16,24,40,.05)}
+.card h2{font-size:15px;margin:0 0 10px}
+.muted{color:var(--muted);font-size:14px}
+.btn{display:block;width:100%;padding:13px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:16px;font-weight:600;cursor:pointer}
+.btn.primary{background:var(--primary);border-color:var(--primary);color:#fff}
+.btn.danger{color:var(--ng);margin-top:8px}
+.btn.small{display:inline-block;width:auto;padding:8px 14px;font-size:14px;white-space:nowrap;flex:none}
+.btn:disabled{opacity:.5}
+.q{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px;color:var(--text);font-size:15px;cursor:pointer}
+.meta{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--muted);flex-wrap:wrap}
+.q .txt{margin:6px 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.q .foot{display:flex;justify-content:space-between;align-items:center;font-size:13px}
+.chip{background:var(--chip);color:var(--primary);border-radius:999px;padding:1px 8px;font-size:12px;font-weight:600}
+.badge{font-size:12px;font-weight:700;border-radius:6px;padding:1px 6px}
+.badge.todo{background:#fef3c7;color:#92400e}
+.badge.ok{background:#dcfce7;color:#166534}
+.badge.ng{background:#fee2e2;color:#991b1b}
+.badge.mine{background:var(--chip);color:var(--primary)}
+.qtext{font-size:17px;white-space:pre-wrap;margin:10px 0 4px}
+.expl{font-size:15px;white-space:pre-wrap}
+.choice{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;width:100%;text-align:left;padding:12px;margin:8px 0;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--text);font-size:16px;cursor:pointer}
+.choice:disabled{opacity:1;cursor:default}
+.choice .lbl{font-weight:800;color:var(--primary);min-width:1.2em}
+.choice .ctext{flex:1}
+.choice .who{width:100%;font-size:12px;color:var(--muted);padding-left:1.9em}
+.choice.picked{border-color:var(--primary);background:var(--chip)}
+.choice.correct{border-color:var(--ok)}
+.choice.correct .lbl{color:var(--ok)}
+.choice.wrong{border-color:var(--ng)}
+.choice.wrong .lbl{color:var(--ng)}
+.result{font-size:20px;font-weight:800;margin:8px 0}
+.result.ok{color:var(--ok)}
+.result.ng{color:var(--ng)}
+label.f{display:block;font-size:13px;color:var(--muted);margin:12px 0 4px}
+input[type=text],textarea,select{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font-size:16px;font-family:inherit}
+textarea{min-height:90px;resize:vertical}
+.optrow{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.optrow input[type=radio]{width:22px;height:22px;flex:none;margin:0}
+.optrow .lbl{font-weight:800;width:1.2em;color:var(--primary)}
+.filters{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.filters label{font-size:12px;color:var(--muted)}
+.row{display:flex;gap:8px;align-items:center}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px 4px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--muted);font-weight:600;font-size:12px}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav button{flex:1;background:none;border:0;padding:8px 0 10px;font-size:12px;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer}
+nav button .ic{font-size:20px;line-height:1.2}
+nav button.on{color:var(--primary);font-weight:700}
+#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:10;max-width:90vw}
+#toast.show{opacity:1}
+.back{background:none;border:0;color:var(--primary);font-size:15px;padding:4px 0 10px;cursor:pointer}
+.login{text-align:center;padding:36px 16px}
+.q.ok{border-left:5px solid var(--ok)}
+.q.ng{border-left:5px solid var(--ng)}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center}
+.tile{background:var(--bg);border-radius:10px;padding:10px 2px}
+.tile .num{font-size:22px;font-weight:800;line-height:1.2}
+.tile .cap{font-size:11px;color:var(--muted)}
+.tile.ok .num{color:var(--ok)}
+.tile.ng .num{color:var(--ng)}
+.bar{height:8px;border-radius:99px;background:var(--ng);overflow:hidden;margin-top:10px;opacity:.85}
+.bar span{display:block;height:100%;background:var(--ok)}
+.segs{display:flex;gap:6px;margin-bottom:10px}
+.seg{flex:1;padding:8px 4px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--text);font-size:13px;cursor:pointer}
+.seg.on{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:700}
+.hist{display:flex;gap:10px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-left:5px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px;color:var(--text);cursor:pointer}
+.hist.ok{border-left-color:var(--ok)}
+.hist.ng{border-left-color:var(--ng)}
+.hist .mark{font-size:20px;line-height:1.4}
+.hist .body{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.boss{text-align:center}
+.boss-head{display:flex;justify-content:space-between;align-items:baseline}
+.boss-head b{font-size:17px}
+.boss-art{position:relative;display:flex;justify-content:center;margin:4px 0;animation:bob 2.4s ease-in-out infinite}
+.boss-art.dead{animation:none;filter:grayscale(1);opacity:.55}
+@keyframes bob{50%{transform:translateY(-5px)}}
+.stamp{position:absolute;top:40%;left:50%;transform:translate(-50%,-50%) rotate(-12deg);border:4px solid var(--ng);color:var(--ng);font-size:30px;font-weight:900;padding:2px 14px;border-radius:10px;background:rgba(255,255,255,.75);filter:none}
+.hpbar{height:14px;border-radius:99px;background:var(--bg);border:1px solid var(--line);overflow:hidden}
+.hpbar span{display:block;height:100%;background:linear-gradient(90deg,#16a34a,#4ade80);transition:width .6s}
+.hpbar.low span{background:linear-gradient(90deg,#dc2626,#f87171)}
+.posters{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:10px}
+.pchip{font-size:12px;border-radius:999px;padding:2px 10px;background:var(--bg);color:var(--muted)}
+.pchip.on{background:var(--chip);color:var(--primary);font-weight:700}
+.lvrow{display:flex;gap:12px;align-items:center}
+.hero{display:inline-flex;line-height:0;vertical-align:middle}
+.hero.sleep{opacity:.5}
+.pchip{display:inline-flex;align-items:center;gap:3px}
+.avatar{position:relative;width:84px;display:flex;justify-content:center;flex:none;background:radial-gradient(circle at 50% 60%,var(--chip),transparent 70%);border-radius:16px}
+.lvtag{position:absolute;bottom:-4px;left:50%;transform:translateX(-50%);background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;font-weight:800;font-size:12px;border-radius:999px;padding:1px 9px;white-space:nowrap}
+.gear{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.gitem{display:flex;flex-direction:column;align-items:center;text-align:center;background:var(--bg);border-radius:10px;padding:6px 2px;border:2px solid transparent}
+.gitem b{font-size:11px}
+.gitem small{font-size:10px;color:var(--muted);line-height:1.3}
+.gitem.locked .hero{filter:brightness(0);opacity:.25}
+.gitem.cur{border-color:#f59e0b}
+.prow{display:flex;align-items:center;gap:6px}
+.unlock{font-weight:700;color:#d97706;margin:4px 0}
+.lvbadge{width:64px;height:64px;border-radius:16px;background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none;line-height:1}
+.lvbadge small{font-size:11px;font-weight:700}
+.lvbadge b{font-size:28px}
+.expbar{height:10px;border-radius:99px;background:var(--bg);overflow:hidden;margin:6px 0 2px}
+.expbar span{display:block;height:100%;background:linear-gradient(90deg,#f59e0b,#fbbf24)}
+.celebrate{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:20;animation:fade .2s}
+.cbox{background:var(--card);border-radius:18px;padding:22px 28px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.3);animation:pop .35s cubic-bezier(.2,1.6,.4,1)}
+.ctitle{font-size:28px;font-weight:900;background:linear-gradient(90deg,#f59e0b,#ef4444);-webkit-background-clip:text;background-clip:text;color:transparent;margin-bottom:4px}
+@keyframes pop{from{transform:scale(.6)}to{transform:scale(1)}}
+@keyframes fade{from{opacity:0}}
+.boss.mid{border-color:#f59e0b}
+.boss.last{border:2px solid #7c3aed;background:linear-gradient(180deg,rgba(124,58,237,.08),var(--card))}
+.quota{display:flex;justify-content:center;gap:6px;margin-top:8px;flex-wrap:wrap}
+.quota span{font-size:12px;border-radius:8px;padding:3px 9px;background:var(--bg);color:var(--muted);font-weight:700}
+.quota span.ok{background:#dcfce7;color:#166534}
+.quota span.half{background:#fef3c7;color:#92400e}
+.quota-half{background:#fef3c7;color:#92400e;border-radius:10px;padding:8px 10px;font-size:13px;margin:0 0 4px}
+.quota-done{background:#dcfce7;color:#166534;border-radius:10px;padding:8px 10px;font-size:13px;margin:0 0 4px}
+.map{display:grid;grid-template-columns:repeat(9,1fr);gap:4px}
+.dot{font-size:11px;height:26px;border-radius:7px;background:var(--bg);color:var(--muted);display:flex;align-items:center;justify-content:center;font-weight:700}
+.dot.mid{outline:2px solid #f59e0b;outline-offset:-2px}
+.dot.last{outline:2px solid #7c3aed;outline-offset:-2px}
+.dot.won{background:#16a34a;color:#fff}
+.dot.lost{background:#fee2e2;color:#991b1b}
+.dot.now{box-shadow:0 0 0 2px var(--primary)}
+.pace{font-size:12px;border-radius:8px;padding:6px 10px;margin:8px 0 0}
+.pace.ok{background:#dcfce7;color:#166534}
+.pace.ng{background:#fef3c7;color:#92400e}
+.rules{margin:10px 0 4px;text-align:left;background:var(--bg);border-radius:10px;padding:8px 10px}
+.rules summary{font-size:13px;font-weight:700;cursor:pointer;color:var(--primary)}
+.rules table{margin-top:6px;font-size:12px}
+.rules th,.rules td{padding:5px 3px}
+.rules td.num{font-weight:800;white-space:nowrap}
+.rnotes{margin:6px 0 0;padding-left:16px;font-size:11px;color:var(--muted)}
+.rnotes li{margin:2px 0}
+.dmgrow{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:8px;font-size:12px}
+.dmgrow span{background:var(--bg);border-radius:8px;padding:2px 8px}
+.dmgrow span:first-child{background:none;color:var(--muted)}
+.sethead{font-size:12px;font-weight:800;margin:12px 0 2px;color:var(--text)}
+.setgrid{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.setgrid label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
+.setgrid input{width:72px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);font-size:16px;text-align:right}
+.fileinput{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
+.imgpick{display:flex;align-items:center;gap:10px;margin-top:8px}
+.imgpick .thumb{width:84px;height:84px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
+.qimg{display:block;max-width:100%;max-height:340px;margin:8px auto;border-radius:10px;border:1px solid var(--line);cursor:zoom-in}
+.zoom{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+.zoom img{max-width:96vw;max-height:85vh;border-radius:8px}
+.zoom span{color:#ddd;font-size:13px}
+.gapbanner{display:flex;gap:10px;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:12px;font-size:13px}
+.gapbanner.strong{background:#fef3c7;border-color:#f59e0b;color:#92400e}
+.gapbanner .gi{font-size:22px}
+.gapbanner .btn.small{background:var(--card)}
+.celebrate.gap .cbox{max-width:340px;width:90%}
+.mlist{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.mrow{display:flex;gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.mrow.off{opacity:.6}
+.mmain{flex:1;min-width:0;font-size:13px}
+.mbtns{display:flex;flex-direction:column;gap:4px}
+.mbtns .btn.small{padding:5px 10px;font-size:12px}
+.login input[type=text]{text-align:center}
+.diag{list-style:none;padding:0;margin:8px 0 0;font-size:12px}
+.diag li{padding:3px 0}
+.diag li.ok{color:var(--ok)}
+.diag li.ng{color:var(--ng);font-weight:700}
+.glist{display:flex;flex-direction:column;gap:8px}
+.grow{display:block;width:100%;text-align:left;background:none;border:0;padding:0;color:var(--text);cursor:pointer}
+.gtop{display:flex;justify-content:space-between;gap:8px;font-size:13px}
+.gname{min-width:0}
+.gnum{font-weight:800;white-space:nowrap}
+.gnum small{font-weight:400;color:var(--muted);font-size:11px}
+.gbar{height:8px;border-radius:99px;background:var(--bg);overflow:hidden;margin-top:3px}
+.gbar span{display:block;height:100%;background:var(--primary);border-radius:99px}
+.grow.short .gbar span{background:#f59e0b}
+.grow.short .gname::after{content:" ⚠️";}
+u.ul{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px;text-decoration-color:var(--ng)}
+.red{color:var(--ng);font-weight:700}
+.decobar{display:flex;gap:6px;align-items:center;margin-top:6px;font-size:12px}
+.decobar .btn.small{padding:4px 10px}
+.preview{margin-top:6px;padding:8px 10px;border:1px dashed var(--line);border-radius:10px;font-size:15px;white-space:pre-wrap;background:var(--bg)}
+.preview::before{content:"プレビュー";display:block;font-size:11px;color:var(--muted);margin-bottom:2px}
+.qprog{height:6px;border-radius:99px;background:var(--bg);overflow:hidden;margin:4px 0 10px}
+.qprog span{display:block;height:100%;background:var(--primary);transition:width .3s}
+.gbar span.hi{background:var(--ok)}
+.gbar span.mid{background:#f59e0b}
+.gbar span.lo{background:var(--ng)}
+.rp{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:1px 9px;white-space:nowrap}
+.rp.big{font-size:13px;padding:3px 12px}
+.rp.hi{background:#dcfce7;color:#166534}
+.rp.mid{background:#fef3c7;color:#92400e}
+.rp.lo{background:#fee2e2;color:#991b1b}
+.rp.none{background:var(--bg);color:var(--muted)}
+.favn{color:var(--muted);font-weight:600}
+.favn.on{color:#d97706}
+.favbtn{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:14px;color:var(--text);cursor:pointer;margin-bottom:10px}
+.favbtn.on{border-color:#d97706;color:#d97706;font-weight:700}
+.myrec{background:var(--bg);border-left:5px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0}
+.myrec.ok{border-left-color:var(--ok)}
+.myrec.ng{border-left-color:var(--ng)}
+.marks{font-size:16px;letter-spacing:2px;margin:2px 0}
+.hist .rec{font-size:12px;font-weight:700}
+.hist .t{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+</style>
+</head>
+<body>
+<header><h1>チーム4択クイズ</h1><div id="me"></div></header>
+<main id="view"><p class="muted">読み込み中…</p></main>
+<nav id="tabs" hidden></nav>
+<div id="toast"></div>
+
+<script type="module">
+/* ===== ① Firebaseの設定（コンソールの「ウェブアプリ」画面からコピーして貼り替え） =====
+   ※ 貼り替える前は「デモモード」で動きます（データは保存されず、画面の確認用） */
+const firebaseConfig = {
+  apiKey: "AIzaSyCdockZfiO_cTy99n9yzd3f-cZDjs9H2hk",
+  authDomain: "team-quiz-b5377.firebaseapp.com",
+  projectId: "team-quiz-b5377",
+  storageBucket: "team-quiz-b5377.firebasestorage.app",
+  messagingSenderId: "495191609837",
+  appId: "1:495191609837:web:1c9d93e403d9cd2e3197e4"
+};
+
+/* ===== ② ジャンル（自由に書き換えOK） ===== */
+const GENRES = [
+  "営業基礎（SMBセールス）",
+  "コンサルティング基礎",
+  "M365",
+  "情シスおまかせコンシェルジュ",
+  "新wakucone・LANSCOPE",
+  "楽楽請求",
+  "生成AI関連（AI活用アドバイザー対策講座）",
+  "WinActor基礎",
+  "IT、NW基礎",
+  "DX資格関連（資格対策講座）",
+  "セキュリティ",
+  "その他"
+];
+
+// 本番テストでの出題数（ジャンル別の出題数の画面で、作問の偏りの目安に使う）
+const EXAM_COUNTS = {
+  "営業基礎（SMBセールス）": 5, "コンサルティング基礎": 10, "M365": 10, "情シスおまかせコンシェルジュ": 10,
+  "新wakucone・LANSCOPE": 10, "楽楽請求": 5, "生成AI関連（AI活用アドバイザー対策講座）": 10, "WinActor基礎": 5,
+  "IT、NW基礎": 5, "DX資格関連（資格対策講座）": 15, "セキュリティ": 15
+};
+
+/* ===== ③ 点数設定を変更できる管理者（firestore.rules の admins() と同じメールにする） ===== */
+const ADMIN_EMAILS = ["damato.minakoshi.zf@gmail.com"];
+
+/* ===== ここから下は基本的に触らなくてOK ===== */
+const DEMO = firebaseConfig.apiKey.includes("ここに");
+const DEMO_TODAY = "2026-12-04"; // デモモードで「今日」とみなす日（画面確認用）
+let initializeApp, getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged,
+    initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, getDoc, setDoc, updateDoc, deleteDoc,
+    onSnapshot, query, where, writeBatch, serverTimestamp, increment;
+
+if (DEMO) {
+  ({ initializeApp, getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged,
+     initializeFirestore, persistentLocalCache, collection, doc, getDoc, setDoc, updateDoc, deleteDoc,
+     onSnapshot, query, where, writeBatch, serverTimestamp, increment } = makeDemo());
+} else {
+  try {
+    const V = "https://www.gstatic.com/firebasejs/10.12.2/";
+    const [A, U, F] = await Promise.all([import(V + "firebase-app.js"), import(V + "firebase-auth.js"), import(V + "firebase-firestore.js")]);
+    ({ initializeApp } = A);
+    ({ getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } = U);
+    ({ initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, getDoc, setDoc, updateDoc, deleteDoc,
+       onSnapshot, query, where, writeBatch, serverTimestamp, increment } = F);
+  } catch (e) {
+    document.getElementById("view").innerHTML =
+      '<div class="card"><h2>Firebaseを読み込めませんでした</h2><p class="muted">インターネット接続を確認してください。</p></div>';
+    throw e;
+  }
+}
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+// 端末にデータを一時保存して読み込みを速くする（複数タブで開いても動くように）。使えない環境では保存なしで動かす
+let db;
+try { db = initializeFirestore(app, DEMO ? {} : { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
+catch (e) { console.warn(e); db = initializeFirestore(app, {}); }
+
+/* ---------- デモモード（Firebase未設定のときだけ使う、端末内だけの仮データベース） ---------- */
+function makeDemo() {
+  const store = { users:{}, questions:{}, keys:{}, answers:{}, tries:{}, favs:{}, config:{}, qimages:{}, secrets:{} };
+  const listeners = new Set();
+  let authCb = null, currentUser = null;
+  const demoMs = () => Date.parse(DEMO_TODAY + "T03:00:00Z") + (Date.now() % 3600e3); // デモの「今日」の昼ごろ
+  const now = () => ({ toMillis: demoMs });
+  const clone = o => o == null ? o : JSON.parse(JSON.stringify(o, (k, v) => v && v.toMillis ? { __ms: v.toMillis() } : v),
+    (k, v) => v && v.__ms != null ? { toMillis: () => v.__ms } : v);
+  const snapDoc = (col, id) => ({ id, exists: () => !!store[col][id], data: () => clone(store[col][id]), metadata: { hasPendingWrites:false } });
+  const resolve = (old, data) => {
+    const out = { ...(old || {}) };
+    for (const [k, v] of Object.entries(data)) {
+      if (v && v.__inc != null) out[k] = (out[k] || 0) + v.__inc;
+      else if (v && v.__ts) out[k] = now();
+      else out[k] = v;
+    }
+    return out;
+  };
+  const notify = () => listeners.forEach(l => l());
+  const runSnap = (target, cb) => {
+    const ids = Object.keys(store[target.col]).filter(id => !target.f || store[target.col][id][target.f.field] === target.f.value);
+    const docs = ids.map(id => snapDoc(target.col, id));
+    cb({ docs, forEach: fn => docs.forEach(fn) });
+  };
+
+  // 仮データ
+  const t = new Date(Date.parse(DEMO_TODAY + "T00:00:00Z")), day = n => new Date(t.getTime() - n * 864e5).toISOString().slice(0, 10);
+  const people = [["demo-me","あなた"],["u2","佐藤"],["u3","鈴木"],["u4","高橋"],["u5","田中"]];
+  people.forEach(([id, name], i) => store.users[id] = { name, email: id === "demo-me" ? "you@example.com" : `${id}@example.com`, answered:0, correct:0, lastAid:"",
+    joined: { toMillis: () => Date.parse("2026-11-30T01:00:00Z") + i * 36e5 }, lastSeen: { toMillis: () => Date.parse(DEMO_TODAY + "T00:30:00Z") - i * 5e6 } });
+  const seed = [
+    [0,"u2","M365","Teamsで、チャネルのメンバー全員に通知を送るメンション方法は？",["@チャネル名","@all","@here","@team"],0,"チャネル名でメンションすると、そのチャネルのメンバー全員に通知されます。"],
+    [0,"u3","セキュリティ","フィッシングメールの特徴として最も当てはまらないものは？",["緊急性をあおる件名","送信元ドメインの微妙な違い","社内システムからの定期通知","リンク先URLの不一致"],2,"定期通知そのものは正常な業務メールです。"],
+    [1,"u4","DX資格関連（資格対策講座）","DXの「X」が表すものは？",["Experience","Transformation","Exchange","Extension"],1,"英語圏では trans を X と略すことから Transformation を表します。"],
+    [4,"demo-me","コンサルティング基礎","ECRSの「E」は何の略？",["Eliminate（排除）","Edit（編集）","Expand（拡大）","Estimate（見積）"],0,"ECRSは排除・結合・交換・簡素化の順で検討します。"],
+    [2,"u5","IT、NW基礎","1バイトは何ビット？",["4","8","16","32"],1,""],
+    [3,"u2","生成AI関連（AI活用アドバイザー対策講座）","生成AIが事実と異なる内容をもっともらしく出力する現象は？",["オーバーフィット","ハルシネーション","バイアス","ドリフト"],1,""]
+  ];
+  seed.forEach(([n, a, g, text, choices, ans, ex]) => {
+    const id = day(n) + "_" + a;
+    store.questions[id] = { date:day(n), authorUid:a, authorName:store.users[a].name, genre:g, text, choices, createdAt: now(), answerCount:0, correctCount:0 };
+    store.keys[id] = { answer:ans, explanation:ex };
+  });
+  // 他メンバーの回答（仮）
+  [["0","u4",0],["0","u5",1],["1","u2",2],["1","u4",2],["2","u3",0],["2","u4",1],["2","u5",0],["3","u2",1],["3","u3",1],["4","u2",1],["4","u3",3],["5","u3",1],["5","u4",2]].forEach(([si, who, ch]) => {
+    const q = Object.entries(store.questions)[+si]; if (!q || q[1].authorUid === who) return;
+    const [qid, qd] = q, ok = store.keys[qid].answer === ch;
+    store.answers[qid + "_" + who] = { qid, uid:who, name:store.users[who].name, choice:ch, correct:ok, at: now() };
+    qd.answerCount++; if (ok) qd.correctCount++;
+    store.users[who].answered++; if (ok) store.users[who].correct++;
+  });
+
+  [[0,"u3"],[0,"u4"],[1,"u2"]].forEach(([i, who]) => { const qid = Object.keys(store.questions)[i]; store.favs[qid + "_" + who] = { qid, uid:who }; });
+
+  const apply = ops => {
+    for (const o of ops) if (o.t === "set" && o.ref.col === "answers") {
+      const a = o.data, k = store.keys[a.qid];
+      if (!k || a.correct !== (k.answer === a.choice)) throw Object.assign(new Error("denied"), { code:"permission-denied" });
+    }
+    for (const o of ops) {
+      const { col, id } = o.ref;
+      if (o.t === "delete") delete store[col][id];
+      else store[col][id] = resolve(o.t === "update" ? store[col][id] : null, o.data);
+    }
+    setTimeout(notify, 0);
+  };
+
+  return {
+    initializeApp: () => ({}), getAuth: () => ({}), GoogleAuthProvider: class {},
+    signInWithPopup: async () => { currentUser = { uid:"demo-me", displayName:"あなた", email:"デモモード" }; authCb && authCb(currentUser); },
+    signOut: async () => { currentUser = null; authCb && authCb(null); },
+    onAuthStateChanged: (a, cb) => { authCb = cb; setTimeout(() => cb(currentUser), 0); },
+    initializeFirestore: () => ({}), persistentLocalCache: () => ({}),
+    collection: (d, col) => ({ col }),
+    doc: (d, col, id) => ({ col, id }),
+    query: (c, f) => ({ col: c.col, f }),
+    where: (field, op, value) => ({ field, value }),
+    getDoc: async ref => snapDoc(ref.col, ref.id),
+    setDoc: async (ref, data) => apply([{ t:"set", ref, data }]),
+    updateDoc: async (ref, data) => apply([{ t:"update", ref, data }]),
+    deleteDoc: async ref => apply([{ t:"delete", ref }]),
+    writeBatch: () => { const ops = []; return {
+      set: (ref, data) => ops.push({ t:"set", ref, data }),
+      update: (ref, data) => ops.push({ t:"update", ref, data }),
+      delete: ref => ops.push({ t:"delete", ref }),
+      commit: async () => apply(ops) }; },
+    onSnapshot: (target, ...rest) => {
+      const cb = rest.find(x => typeof x === "function");
+      const l = () => target.id ? cb(snapDoc(target.col, target.id)) : runSnap(target, cb); listeners.add(l); setTimeout(l, 0);
+      return () => listeners.delete(l);
+    },
+    serverTimestamp: () => ({ __ts:true }),
+    increment: n => ({ __inc:n })
+  };
+}
+
+const $view = document.getElementById("view");
+const $nav = document.getElementById("tabs");
+const $me = document.getElementById("me");
+const $toast = document.getElementById("toast");
+
+const TABS = [["today","☀️","今日"],["compose","✏️","作問"],["list","📚","一覧"],["stats","📊","成績"]];
+const DEFAULT_FILTERS = { genre:"", author:"", status:"", fav:"", min:0, max:100, myMin:0, myMax:100, sort:"new" };
+const BADGE = { mine:"自分の出題", todo:"未回答", ok:"全部正解", ng:"間違えあり" };
+const emptyDraft = () => ({ genre: GENRES[0], text:"", choices:["","","",""], answer:null, explanation:"", qImage:null, eImage:null });
+
+const S = {
+  user:null, users:{}, questions:[], qById:{}, myAnswers:{}, myTries:{}, favs:{},
+  ready:{ users:false, questions:false, answers:false, tries:false, favs:false }, allTries:{}, lastLv:null, bossDead:null,
+  tab:"today", prevTab:"today", openQ:null, detail:null,
+  filters:{ ...DEFAULT_FILTERS }, draft: emptyDraft(), unsub:[]
+};
+const uid = () => S.user.uid;
+
+/* ---------- 小道具 ---------- */
+function h(tag, attrs = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "class") el.className = v;
+    else if (k === "value" || k === "checked") el[k] = v;
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of kids.flat()) {
+    if (c == null || c === false) continue;
+    el.append(c instanceof Node ? c : String(c));
+  }
+  return el;
+}
+let toastTimer;
+function toast(msg) {
+  $toast.textContent = msg; $toast.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => $toast.classList.remove("show"), 2400);
+}
+const nowMs = () => DEMO ? Date.parse(DEMO_TODAY + "T03:00:00Z") + (Date.now() % 3600e3) : Date.now();
+const todayJST = () => DEMO ? DEMO_TODAY : new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+function fmtDate(d) {
+  const [y, m, dd] = d.split("-").map(Number);
+  return `${m}/${dd}(${"日月火水木金土"[new Date(y, m - 1, dd).getDay()]})`;
+}
+const activeUsers = () => Object.values(S.users).filter(u => !u.disabled);
+const nameOf = (u, fallback) => S.users[u]?.name || fallback || "不明";
+const rate = q => q.answerCount ? Math.round(q.correctCount / q.answerCount * 100) : null;
+function ratePill(q, big) {
+  const r = rate(q);
+  const lv = r == null ? "none" : r >= 70 ? "hi" : r >= 40 ? "mid" : "lo";
+  return h("span", { class: "rp " + lv + (big ? " big" : "") },
+    r == null ? "みんなの正答率 —（回答なし）" : `みんなの正答率 ${r}%（${q.correctCount}/${q.answerCount}人）`);
+}
+const rateText = q => rate(q) == null ? "回答なし" : `正答率 ${rate(q)}%（${q.answerCount}人）`;
+// 自分の記録：初回の回答＋解き直しの結果（true=正解）
+function rec(qid) {
+  const a = S.myAnswers[qid]; if (!a) return null;
+  const log = [!!a.correct, ...(S.myTries[qid]?.log || [])];
+  const c = log.filter(Boolean).length;
+  return { log, n: log.length, c, everWrong: c < log.length, first: !!a.correct };
+}
+const myRate = qid => { const r = rec(qid); return r ? Math.round(r.c / r.n * 100) : null; };
+const marks = r => r.log.map(x => x ? "⭕" : "❌").join("");
+function status(q) {
+  if (q.authorUid === uid()) return "mine";
+  const r = rec(q.id);
+  return !r ? "todo" : r.everWrong ? "ng" : "ok";
+}
+
+/* ---------- ログイン ---------- */
+onAuthStateChanged(auth, async user => {
+  S.unsub.forEach(f => f()); S.unsub = [];
+  S.ready = { users:false, questions:false, answers:false, tries:false, favs:false };
+  S.lastLv = null; S.bossDead = null;
+  S.user = user;
+  if (!user) return renderLogin();
+  let snap;
+  try { snap = await getDoc(doc(db, "users", user.uid)); }
+  catch (e) { console.error(e); return renderDenied("error"); }
+  if (!snap.exists()) return renderRegister(user);        // 初めての人は名前を登録
+  if (snap.data().disabled) return renderDenied("disabled");
+  startSession(snap.data());
+});
+
+function startSession(me) {
+  // 最終アクセスを記録（10分以内の連続アクセスは記録しない）
+  const last = me?.lastSeen?.toMillis?.() || 0;
+  if (Date.now() - last > 10 * 60e3) updateDoc(doc(db, "users", S.user.uid), { lastSeen: serverTimestamp() }).catch(console.warn);
+  subscribe();
+  render(true);
+}
+
+function renderRegister(user) {
+  $nav.hidden = true; $me.textContent = "";
+  const input = h("input", { type:"text", maxlength:"30", value: (user.displayName || "").slice(0, 30), placeholder:"例：山田 太郎" });
+  const codeIn = h("input", { type:"text", maxlength:"32", placeholder:"合言葉", autocapitalize:"characters", autocomplete:"off" });
+  const btn = h("button", { class:"btn primary", onclick: async () => {
+    const name = input.value.trim(), code = codeIn.value.trim().toUpperCase();
+    if (!name) return toast("名前を入力してください");
+    if (!code && !ADMIN_EMAILS.includes(user.email)) return toast("合言葉を入力してください");
+    btn.disabled = true; btn.textContent = "登録中…";
+    try {
+      const data = { name, email: user.email, code, answered:0, correct:0, fresh:0, lastAid:"", joined: serverTimestamp(), lastSeen: serverTimestamp() };
+      await setDoc(doc(db, "users", user.uid), data);
+      toast("登録しました。ようこそ！");
+      startSession(null);
+    } catch (e) {
+      console.error(e);
+      toast(e.code === "permission-denied" ? "合言葉が違います" : "登録できませんでした（" + (e.code || "error") + "）");
+      btn.disabled = false; btn.textContent = "登録してはじめる";
+    }
+  } }, "登録してはじめる");
+  $view.replaceChildren(h("div", { class:"card login" },
+    h("h2", {}, "はじめまして！"),
+    h("p", { class:"muted" }, "このアプリで表示する名前と、チームの合言葉を入力してください。名前はあとから成績タブで変更できます。"),
+    h("p", { class:"muted", style:"font-size:12px" }, "ログイン中：" + user.email),
+    h("label", { class:"f", style:"text-align:left" }, "表示する名前"), input,
+    h("label", { class:"f", style:"text-align:left" }, "合言葉"), codeIn,
+    h("div", { style:"height:12px" }), btn,
+    h("button", { class:"back", style:"margin-top:10px", onclick: () => signOut(auth) }, "別のアカウントでログイン")));
+}
+
+async function login() {
+  try { await signInWithPopup(auth, new GoogleAuthProvider()); }
+  catch (e) {
+    if (!["auth/popup-closed-by-user","auth/cancelled-popup-request"].includes(e.code))
+      toast("ログインできませんでした（" + e.code + "）");
+  }
+}
+
+function renderLogin() {
+  $nav.hidden = true; $me.textContent = "";
+  $view.replaceChildren(h("div", { class:"card login" },
+    h("h2", {}, "チーム4択クイズ"),
+    DEMO ? h("p", { class:"muted" }, "デモモードです（Firebase未設定）。仮のデータで画面を確認でき、変更は保存されません。")
+         : h("p", { class:"muted" }, "Googleアカウントでログインしてください"),
+    h("button", { class:"btn primary", onclick: login }, DEMO ? "デモを開始" : "Googleでログイン")));
+}
+
+function renderDenied(reason) {
+  S.unsub.forEach(f => f()); S.unsub = [];
+  $nav.hidden = true; $me.textContent = "";
+  $view.replaceChildren(h("div", { class:"card login" },
+    h("h2", {}, reason === "disabled" ? "利用が停止されています" : "アクセスできませんでした"),
+    h("p", { class:"muted" }, reason === "disabled"
+      ? `${S.user?.email || ""} の利用は管理者によって停止されています。管理者に確認してください。`
+      : "通信状態を確認して、もう一度お試しください。"),
+    h("button", { class:"btn", onclick: () => signOut(auth) }, "別のアカウントでログイン")));
+}
+
+/* ---------- データ購読 ---------- */
+function onErr(e) { console.error(e); if (e.code === "permission-denied") renderDenied(); else toast("通信エラー：" + e.code); }
+
+function subscribe() {
+  S.unsub.push(onSnapshot(collection(db, "users"), s => {
+    const m = {}; s.forEach(d => m[d.id] = { id:d.id, ...d.data() });
+    S.users = m; S.ready.users = true; render();
+  }, onErr));
+
+  S.unsub.push(onSnapshot(collection(db, "questions"), s => {
+    const ts = q => q.createdAt?.toMillis?.() ?? Infinity;
+    S.questions = s.docs.map(d => ({ id:d.id, ...d.data() }))
+      .sort((a, b) => b.date.localeCompare(a.date) || ts(b) - ts(a));
+    S.qById = Object.fromEntries(S.questions.map(q => [q.id, q]));
+    S.ready.questions = true; render();
+  }, onErr));
+
+  S.unsub.push(onSnapshot(query(collection(db, "answers"), where("uid", "==", S.user.uid)),
+    { includeMetadataChanges:true }, s => {
+      const m = {};
+      s.forEach(d => { if (!d.metadata.hasPendingWrites) { const a = d.data(); m[a.qid] = a; } });
+      S.myAnswers = m; S.ready.answers = true; render();
+    }, onErr));
+
+  S.unsub.push(onSnapshot(collection(db, "tries"), s => {
+    const all = {}, mine = {};
+    s.forEach(d => { const t = d.data(); all[d.id] = t; if (t.uid === S.user.uid) mine[t.qid] = t; });
+    S.allTries = all; S.myTries = mine; S.ready.tries = true; render();
+  }, onErr));
+
+  S.unsub.push(onSnapshot(doc(db, "config", "points"), snap => {
+    applyCfg(snap.exists() ? snap.data() : null);
+    S.lastLv = null; S.bossDead = null; // 点数変更でレベルアップ演出が誤って出ないように
+    S.cfgDraft = null;                  // 設定画面の入力欄も最新の値に
+    render();
+  }, e => console.warn("config", e)));
+
+  S.unsub.push(onSnapshot(collection(db, "favs"), s => {
+    const m = {};
+    s.forEach(d => { const f = d.data(); (m[f.qid] ??= new Set()).add(f.uid); });
+    S.favs = m; S.ready.favs = true; render();
+  }, onErr));
+}
+
+function favsOf(qid) { return S.favs[qid] || new Set(); }
+const isFav = qid => favsOf(qid).has(uid());
+
+async function toggleFav(q) {
+  const ref = doc(db, "favs", q.id + "_" + uid()), on = isFav(q.id);
+  const set = new Set(favsOf(q.id)); on ? set.delete(uid()) : set.add(uid());
+  S.favs = { ...S.favs, [q.id]: set }; render(); // 画面にすぐ反映
+  try { on ? await deleteDoc(ref) : await setDoc(ref, { qid: q.id, uid: uid() }); toast(on ? "お気に入りから外しました" : "お気に入りに登録しました"); }
+  catch (e) { console.error(e); toast("保存できませんでした"); }
+}
+
+async function saveTry(q, ok) {
+  const prev = S.myTries[q.id] || {};
+  const before = retryPts(prev)?.pts || 0;
+  const data = { uid: uid(), qid: q.id, first: !!S.myAnswers[q.id]?.correct,
+    log: [...(prev.log || []), ok], ats: [...(prev.ats || []), nowMs()] };
+  const gained = (retryPts(data)?.pts || 0) - before;
+  if (gained > 0) setTimeout(() => toast(`解き直し正解！ +${gained}点（ボスにもダメージ）`), 50);
+  S.myTries[q.id] = data; S.allTries[q.id + "_" + uid()] = data; // 画面にすぐ反映
+  try { await setDoc(doc(db, "tries", q.id + "_" + uid()), data); }
+  catch (e) { console.error(e); toast("記録を保存できませんでした"); }
+}
+
+/* ---------- 画面 ---------- */
+function go(tab) {
+  if (tab !== "detail") S.openQ = null;
+  S.tab = tab; render(true); window.scrollTo(0, 0);
+}
+
+function render(force) {
+  if (!S.user) return;
+  renderNav();
+  const allReady = Object.values(S.ready).every(Boolean);
+  $me.textContent = (allReady ? `Lv${levelOf(expOf(uid()).total).L} ` : "") + (S.users[uid()]?.name || "");
+  if (allReady) checkEvents();
+  if (S.tab === "compose" && !force) return; // 入力中のフォームを消さない
+  if (!allReady) {
+    $view.replaceChildren(h("p", { class:"muted" }, "読み込み中…")); return;
+  }
+  const y = window.scrollY;
+  $view.replaceChildren(...[VIEWS[S.tab]()].flat(Infinity).filter(Boolean));
+  window.scrollTo(0, y);
+}
+
+function renderNav() {
+  $nav.hidden = false;
+  $nav.replaceChildren(...TABS.map(([id, ic, label]) =>
+    h("button", { class: (S.tab === id || ((S.tab === "detail" || S.tab === "quiz") && S.prevTab === id)) ? "on" : "", onclick: () => go(id) },
+      h("span", { class:"ic" }, ic), label)));
+}
+
+function qCard(q) {
+  const st = status(q);
+  return h("button", { class:"q " + st, onclick: () => openQuestion(q.id) },
+    h("div", { class:"meta" }, h("span", { class:"chip" }, q.genre), h("span", {}, fmtDate(q.date)), h("span", {}, "出題：" + nameOf(q.authorUid, q.authorName)),
+      favsOf(q.id).size ? h("span", { class: "favn" + (isFav(q.id) ? " on" : "") }, (isFav(q.id) ? "★" : "☆") + favsOf(q.id).size) : null),
+    h("div", { class:"txt" }, q.hasImage ? "🖼️ " : null, rich(q.text)),
+    h("div", { class:"foot" },
+      h("span", { class:"badge " + st }, BADGE[st] + ((st === "ok" || st === "ng") ? ` ${rec(q.id).c}/${rec(q.id).n}` : "")),
+      ratePill(q)));
+}
+
+/* ---------- RPG（ボス討伐とレベル） ---------- */
+/* ===== ③ 冒険の設定（12/1開始〜12/17最終決戦・12/18テスト本番） =====
+   HP：5人が毎日「2問出題＋今日の問題に回答（正解でダメージ）」すると通常ボスを倒せる強さ（1問ずつだと届かない）。
+       中ボス・ラスボスはさらに追加の出題・回答が必要 */
+const CAMPAIGN_START = "2026-12-01";
+const BOSSES = [ // 1日1体。上から 12/1, 12/2, … 12/17
+  { name:"紙書類ゴーレム",         hp:70, color:"#d6c7a1", dark:"#8a7a58", item:"📄", shape:"paper" },
+  { name:"ハンコデーモン",         hp:70, color:"#e8706d", dark:"#9b2c2a", item:"印", shape:"stamp" },
+  { name:"FAXゴースト",            hp:75, color:"#cfd8e3", dark:"#6b7a90", item:"📠", shape:"ghost" },
+  { name:"属人化ドラゴン",         hp:95, color:"#6cbf7b", dark:"#2f6b3b", item:"👤", rank:"mid", shape:"dragon" },
+  { name:"ぐうたらマクロ",         hp:55, color:"#f7b0c8", dark:"#b04a74", item:"💤", shape:"lazy" },
+  { name:"二重入力ツインズ",       hp:55, color:"#a3d5ff", dark:"#2f6fa8", item:"⌨️", shape:"twins" },
+  { name:"スパゲッティ・マクロ",   hp:75, color:"#f4c25b", dark:"#a06d10", item:"🍝", shape:"noodle" },
+  { name:"サイロの番人",           hp:80, color:"#9aa6bb", dark:"#4a5568", item:"🧱", shape:"tower" },
+  { name:"使い回しパスワードバット", hp:80, color:"#5c5470", dark:"#2c2638", item:"🔑", shape:"bat" },
+  { name:"シャドーIT",             hp:85, color:"#7d6bb0", dark:"#3d3260", item:"👻", shape:"shadow" },
+  { name:"ブラックボックス要塞",   hp:100, color:"#4b5563", dark:"#111827", item:"⬛", rank:"mid", shape:"fortress" },
+  { name:"長すぎ会議オウル",       hp:60, color:"#c9a26b", dark:"#7a5a2e", item:"⏰", shape:"owl" },
+  { name:"承認待ちゾンビ",         hp:60, color:"#9fc79a", dark:"#4f7a4a", item:"📝", shape:"zombie" },
+  { name:"データ散在ヒドラ",       hp:85, color:"#58b5c9", dark:"#1f6f80", item:"🗂️", shape:"hydra" },
+  { name:"ベンダーロックイン鬼",   hp:85, color:"#e2884a", dark:"#8f4515", item:"🔒", shape:"oni" },
+  { name:"レガシー大王",           hp:105, color:"#45b3ad", dark:"#1f6a66", item:"👑", rank:"mid", shape:"king" },
+  { name:"本番テスト魔王",         hp:120, color:"#3b1f5c", dark:"#160a26", item:"🎓", rank:"last", shape:"demonlord" }
+];
+const BASE_MEMBERS = 5; // 上のHPは5人用。新しい人が参加すると、参加した翌日以降のボスのHPが人数に比例して増える（5人分より下げない）
+// 点数（ボスへのダメージ＝自分のEXP）「作る・解く・続ける」
+//  作る：出題5点（1日3問まで点数あり）、お気に入りされる3点（EXPのみ）
+//  解く：今日・昨日の問題に正解2点、それより前の問題に正解1点、不正解0点、間違えた問題を解き直して初めて正解1点
+// 初期値。管理者はアプリの「成績」タブ →「⚙️ ゲームの設定」から、ダメージ・EXP・ボスのHPを変更できる（全員に即反映）
+const DEFAULT_CFG = {
+  dmg: { post:5, fresh:2, ok:1, retry:1 },          // ボスへのダメージ
+  exp: { post:5, fresh:2, ok:1, retry:1, fav:3 },   // 自分のEXP
+  postCap: 3,                                        // 出題の点数が入るのは1日○問まで
+  bossHp: null                                       // null＝初期のHP（BOSSESのhp）を使う
+};
+const CFG = JSON.parse(JSON.stringify(DEFAULT_CFG));
+const DMG = {}, EXP = {};
+let POST_CAP = 3;
+function applyCfg(c) {
+  const d = { ...DEFAULT_CFG.dmg, ...(c?.dmg || {}) }, x = { ...DEFAULT_CFG.exp, ...(c?.exp || {}) };
+  CFG.dmg = d; CFG.exp = x;
+  CFG.postCap = c?.postCap ?? DEFAULT_CFG.postCap;
+  CFG.bossHp = Array.isArray(c?.bossHp) && c.bossHp.length === BOSSES.length ? c.bossHp : null;
+  for (const k of Object.keys(DMG)) delete DMG[k];
+  Object.assign(DMG, { post:d.post, fresh:d.fresh, ok:d.ok, ng:0, retry1:d.retry, retry2:d.retry });
+  Object.assign(EXP, { post:x.post, fresh:x.fresh, ok:x.ok, ng:0, retry1:x.retry, retry2:x.retry, fav:x.fav });
+  POST_CAP = CFG.postCap;
+}
+applyCfg();
+const QUOTA_POSTS = 1, TARGET_POSTS = 2;             // ノルマ1問・目標2問
+const isFresh = (qDate, day) => dayNum(day) - dayNum(qDate) <= 1; // 今日・昨日の問題か
+// レベル：毎日「2問出題＋今日・昨日の問題に5問正解」（20EXP/日）で、12/17にちょうどLv20になる設計
+const basePerDay = () => EXP.post * TARGET_POSTS + EXP.fresh * 5;   // 初期値で20
+const MAX_LV = 20, goalExp = () => Math.max(BOSSES.length, basePerDay() * BOSSES.length); // 初期値で340
+// ボスのHP：設定画面でHPを指定していればその値。指定がなければ初期HPを「ダメージの点数の変化」に合わせて自動調整
+const dmgPerDay = d => d.post * TARGET_POSTS + d.fresh * 5;
+const hpScale = () => Math.max(.2, dmgPerDay(DMG) / dmgPerDay(DEFAULT_CFG.dmg));
+const baseHp = n => CFG.bossHp ? CFG.bossHp[n - 1] : BOSSES[n - 1].hp * hpScale();
+const TITLES = [[20,"伝説の勇者"],[17,"勇者"],[14,"賢者"],[11,"騎士"],[8,"戦士"],[5,"冒険者"],[3,"駆け出し"],[1,"見習い"]]; // アバターの装備と連動
+
+const dayNum = d => { const [y, m, dd] = d.split("-").map(Number); return Math.floor(Date.UTC(y, m - 1, dd) / 864e5); };
+const prevDay = d => new Date((dayNum(d) - 1) * 864e5).toISOString().slice(0, 10);
+const jstDay = ms => new Date(ms + 9 * 3600e3).toISOString().slice(0, 10);
+const campaignDay = d => dayNum(d) - dayNum(CAMPAIGN_START) + 1;   // 12/1 = 1日目
+const dateOfDay = n => new Date((dayNum(CAMPAIGN_START) + n - 1) * 864e5).toISOString().slice(0, 10);
+
+// 解き直しの点数：初回が不正解の問題で、初めて正解した解き直しだけ。正解後の解き直しは0点
+function retryPts(t) {
+  if (!t || t.first !== false) return null;
+  const k = (t.log || []).indexOf(true);
+  if (k < 0) return null;
+  const ms = t.ats?.[k];
+  return { pts: k === 0 ? DMG.retry1 : DMG.retry2, day: ms ? jstDay(ms) : null };
+}
+
+function bossState(d) {
+  const n = campaignDay(d), m = BOSSES[n - 1];
+  if (!m) return null;
+  const qs = S.questions.filter(q => q.date === d);
+  const ok = qs.reduce((s, q) => s + (q.correctCount || 0), 0);
+  const fresh = qs.reduce((s, q) => s + (q.freshCount || 0), 0);
+  const ng = qs.reduce((s, q) => s + (q.answerCount || 0), 0) - ok;
+  let retryN = 0, retryDmg = 0;
+  for (const t of Object.values(S.allTries)) { const r = retryPts(t); if (r && r.day === d) { retryN++; retryDmg += r.pts; } }
+  const posters = {}; qs.forEach(q => posters[q.authorUid] = (posters[q.authorUid] || 0) + 1);
+  const postPts = Object.values(posters).reduce((s, c) => s + Math.min(c, POST_CAP), 0) * DMG.post;
+  const okPts = fresh * DMG.fresh + (ok - fresh) * DMG.ok;
+  const dmg = postPts + okPts + ng * DMG.ng + retryDmg;
+  // その日より前に参加していた人数（参加日が記録されていない人は最初からいたものとして数える）
+  const members = Math.max(BASE_MEMBERS, activeUsers().filter(u => {
+    const ms = u.joined?.toMillis?.(); return !ms || jstDay(ms) < d; }).length);
+  const maxHp = Math.max(5, Math.round(baseHp(n) * members / BASE_MEMBERS / 5) * 5);
+  return { n, m, posts: qs.length, postPts, okPts, ok, ng, retryN, retryDmg, members, maxHp, hp: Math.max(0, maxHp - dmg), posters };
+}
+
+function expOf(u) {
+  const answered = S.users[u]?.answered || 0, correct = S.users[u]?.correct || 0, fresh = S.users[u]?.fresh || 0;
+  const myQs = S.questions.filter(q => q.authorUid === u);
+  const favRecv = myQs.reduce((s, q) => s + [...favsOf(q.id)].filter(x => x !== u).length, 0);
+  let retry = 0;
+  for (const t of Object.values(S.allTries)) if (t.uid === u) retry += retryPts(t)?.pts || 0;
+  const perDay = {}; myQs.forEach(q => perDay[q.date] = (perDay[q.date] || 0) + 1);
+  const postPts = Object.values(perDay).reduce((s, c) => s + Math.min(c, POST_CAP), 0) * EXP.post;
+  const parts = { answers: fresh * EXP.fresh + (correct - fresh) * EXP.ok + (answered - correct) * EXP.ng, posts: postPts, favs: favRecv * EXP.fav, retry };
+  return { total: parts.answers + parts.posts + parts.favs + parts.retry, parts, posts: myQs.length, favRecv, answered };
+}
+// Lv L に必要な累計EXP（序盤はサクサク、Lv20＝306EXP。Lv20以降は20EXPごと）
+const needFor = L => L <= 1 ? 0 : L <= MAX_LV ? Math.round(goalExp() * Math.pow((L - 1) / (MAX_LV - 1), 1.3)) : goalExp() + (L - MAX_LV) * Math.max(5, basePerDay());
+function levelOf(exp) { let L = 1; while (exp >= needFor(L + 1)) L++; return { L, cur: exp - needFor(L), next: needFor(L + 1) - needFor(L) }; }
+function paceLv(d) { const n = Math.min(BOSSES.length, campaignDay(d)); return n < 1 ? 1 : levelOf(basePerDay() * n).L; } // その日の目標Lv
+const titleOf = L => TITLES.find(([l]) => L >= l)[1];
+
+function streakOf() {
+  const days = new Set();
+  Object.values(S.myAnswers).forEach(a => { const ms = a.at?.toMillis?.(); if (ms) days.add(jstDay(ms)); });
+  S.questions.forEach(q => { if (q.authorUid === uid()) days.add(q.date); });
+  let d = todayJST(), n = 0;
+  if (!days.has(d)) d = prevDay(d);
+  while (days.has(d)) { n++; d = prevDay(d); }
+  return n;
+}
+
+/* ---------- アバター（レベルで装備が解放される） ---------- */
+const GEAR = [ // [解放Lv, 称号, 解放される装備]
+  [1,  "見習い",     "布の服と木の棒"],
+  [3,  "駆け出し",   "木の剣"],
+  [5,  "冒険者",     "革のよろいと帽子"],
+  [8,  "戦士",       "鉄の剣と盾"],
+  [11, "騎士",       "かぶとと青いマント"],
+  [14, "賢者",       "宝石のサークレットと魔法のマント"],
+  [17, "勇者",       "黄金のよろいと勇者の剣"],
+  [20, "伝説の勇者", "王冠と光のオーラ"]
+];
+const tierOf = L => GEAR.filter(([lv]) => L >= lv).length; // 1〜8
+
+function heroSVG(L, size = 64) {
+  const t = tierOf(L);
+  const body = t >= 7 ? "#f2c94c" : t >= 5 ? "#c3cad6" : t >= 3 ? "#a0703f" : "#8fb3d9";
+  const bodyDark = t >= 7 ? "#b7861b" : t >= 5 ? "#7b8494" : t >= 3 ? "#6b4524" : "#5a7fa6";
+  const cape = t >= 7 ? "#dc2626" : t >= 6 ? "#7c3aed" : t >= 5 ? "#2563eb" : null;
+  let svg = "";
+  if (t >= 8) svg += `<circle cx="50" cy="62" r="48" fill="#fde68a" opacity=".55"/><circle cx="50" cy="62" r="38" fill="#fef3c7" opacity=".6"/>`;
+  if (cape) svg += `<path d="M34 62 Q24 96 28 112 L72 112 Q76 96 66 62 Z" fill="${cape}"/>`;
+  // 足
+  svg += `<rect x="38" y="90" width="10" height="18" rx="3" fill="#4b5563"/><rect x="52" y="90" width="10" height="18" rx="3" fill="#4b5563"/>
+          <rect x="36" y="104" width="14" height="7" rx="3" fill="#6b4524"/><rect x="50" y="104" width="14" height="7" rx="3" fill="#6b4524"/>`;
+  // 体
+  svg += `<rect x="33" y="60" width="34" height="34" rx="9" fill="${body}" stroke="${bodyDark}" stroke-width="2"/>
+          <rect x="33" y="82" width="34" height="5" fill="${bodyDark}"/>`;
+  if (t >= 5) svg += `<path d="M42 66 L50 74 L58 66" stroke="${bodyDark}" stroke-width="2" fill="none"/>`;
+  // 頭
+  svg += `<circle cx="50" cy="40" r="19" fill="#f6d2b4"/>
+          <path d="M31 38 Q32 18 50 18 Q68 18 69 38 Q60 28 50 30 Q40 28 31 38 Z" fill="#4a3424"/>
+          <circle cx="43" cy="42" r="2.6" fill="#222"/><circle cx="57" cy="42" r="2.6" fill="#222"/>
+          <path d="M44 50 Q50 54 56 50" stroke="#a0523d" stroke-width="2" fill="none" stroke-linecap="round"/>
+          <circle cx="39" cy="48" r="3" fill="#f9a8a8" opacity=".6"/><circle cx="61" cy="48" r="3" fill="#f9a8a8" opacity=".6"/>`;
+  // かぶりもの
+  if (t === 3 || t === 4) svg += `<path d="M30 32 Q34 14 52 15 Q68 16 70 30 Z" fill="#3f7d4e"/><path d="M28 32 L74 30" stroke="#2c5a37" stroke-width="4" stroke-linecap="round"/>`;
+  if (t >= 5) svg += `<path d="M30 36 Q30 16 50 16 Q70 16 70 36 L66 36 Q64 26 50 25 Q36 26 34 36 Z" fill="${t >= 7 ? "#f2c94c" : "#c3cad6"}" stroke="${t >= 7 ? "#b7861b" : "#7b8494"}" stroke-width="2"/>`;
+  if (t >= 6 && t < 8) svg += `<circle cx="50" cy="24" r="4" fill="#ef4444" stroke="#fff" stroke-width="1.5"/>`;
+  if (t >= 8) svg += `<path d="M34 22 L38 6 L45 16 L50 2 L55 16 L62 6 L66 22 Z" fill="#facc15" stroke="#a16207" stroke-width="2"/><circle cx="50" cy="14" r="2.5" fill="#ef4444"/>`;
+  // 右手の武器
+  if (t === 1) svg += `<path d="M74 92 L84 52" stroke="#8b5a2b" stroke-width="5" stroke-linecap="round"/>`;
+  else {
+    const blade = t >= 7 ? "#bae6fd" : t >= 4 ? "#d1d5db" : "#c08a52";
+    const glow = t >= 7 ? `<path d="M80 86 L80 38" stroke="#7dd3fc" stroke-width="12" stroke-linecap="round" opacity=".35"/>` : "";
+    svg += `${glow}<path d="M80 84 L80 40" stroke="${blade}" stroke-width="6" stroke-linecap="round"/>
+            <path d="M72 84 L88 84" stroke="${t >= 7 ? "#b7861b" : "#6b4524"}" stroke-width="5" stroke-linecap="round"/>
+            <path d="M80 86 L80 94" stroke="#6b4524" stroke-width="5" stroke-linecap="round"/>`;
+  }
+  svg += `<circle cx="72" cy="88" r="5" fill="#f6d2b4"/>`;
+  // 盾
+  if (t >= 4) svg += `<path d="M14 66 L32 66 L32 82 Q32 94 23 98 Q14 94 14 82 Z" fill="${t >= 7 ? "#f2c94c" : "#2563eb"}" stroke="${t >= 7 ? "#b7861b" : "#1e3a8a"}" stroke-width="2.5"/>
+                      <path d="M23 70 L23 92 M16 79 L30 79" stroke="#fff" stroke-width="2.5" opacity=".85"/>`;
+  else svg += `<circle cx="28" cy="88" r="5" fill="#f6d2b4"/>`;
+  return `<svg viewBox="0 0 100 116" width="${size}" height="${size * 1.16}" xmlns="http://www.w3.org/2000/svg" aria-label="Lv${L}のアバター">${svg}</svg>`;
+}
+function heroEl(L, size, cls = "") { const d = h("span", { class: "hero " + cls }); d.innerHTML = heroSVG(L, size); return d; }
+
+function todayClear() {
+  const t = todayJST(), others = S.questions.filter(q => q.date === t && q.authorUid !== uid());
+  return { total: others.length, done: others.filter(q => S.myAnswers[q.id]).length };
+}
+
+function checkEvents() {
+  setTimeout(maybeGapPopup, 300);
+  const lv = levelOf(expOf(uid()).total).L;
+  if (S.lastLv != null && lv > S.lastLv) {
+    const newTier = tierOf(lv) > tierOf(S.lastLv);
+    celebrate("LEVEL UP!", `Lv${lv}「${titleOf(lv)}」になった！`,
+      newTier ? [heroEl(lv, 96), h("div", { class:"unlock" }, "🎁 新しい装備：" + GEAR[tierOf(lv) - 1][2])] : heroEl(lv, 64));
+  }
+  S.lastLv = lv;
+  const b = bossState(todayJST()), dead = !!b && b.hp === 0;
+  if (S.bossDead === false && dead) celebrate(b.m.rank === "last" ? "全ボス制覇！" : "討伐成功！", `チームで ${b.m.name} を倒した！`);
+  S.bossDead = dead;
+}
+
+function celebrate(title, msg, extra) {
+  const el = h("div", { class:"celebrate", onclick: () => el.remove() },
+    h("div", { class:"cbox" }, h("div", { class:"ctitle" }, title), extra || null, h("div", {}, msg)));
+  document.body.append(el); setTimeout(() => el.remove(), extra ? 4000 : 3000);
+}
+
+function monsterSVG(m, dead, size = 170) {
+  const C = m.color, D = m.dark, last = m.rank === "last";
+  // 共通パーツ
+  const eyes = (x1, x2, y, r = 10, o = {}) => dead
+    ? `<path d="M${x1 - r * .7} ${y - r * .7} l${r * 1.4} ${r * 1.4} m0 ${-r * 1.4} l${-r * 1.4} ${r * 1.4} M${x2 - r * .7} ${y - r * .7} l${r * 1.4} ${r * 1.4} m0 ${-r * 1.4} l${-r * 1.4} ${r * 1.4}" stroke="#222" stroke-width="${Math.max(3, r * .45)}" stroke-linecap="round"/>`
+    : o.glow
+      ? `<ellipse cx="${x1}" cy="${y}" rx="${r}" ry="${r * .6}" fill="${o.glow}"/><ellipse cx="${x2}" cy="${y}" rx="${r}" ry="${r * .6}" fill="${o.glow}"/>`
+      : o.sleepy
+        ? `<path d="M${x1 - r} ${y} Q${x1} ${y + r * .6} ${x1 + r} ${y} M${x2 - r} ${y} Q${x2} ${y + r * .6} ${x2 + r} ${y}" stroke="#222" stroke-width="3.5" fill="none" stroke-linecap="round"/>`
+        : `<ellipse cx="${x1}" cy="${y}" rx="${r}" ry="${r * 1.15}" fill="#fff"/><ellipse cx="${x2}" cy="${y}" rx="${r}" ry="${r * 1.15}" fill="#fff"/>
+           <circle cx="${x1 + r * .25}" cy="${y + r * .25}" r="${r * .55}" fill="${o.pupil || "#222"}"/><circle cx="${x2 - r * .25}" cy="${y + r * .25}" r="${r * .55}" fill="${o.pupil || "#222"}"/>
+           ${o.noBrow ? "" : `<path d="M${x1 - r * 1.3} ${y - r * 1.7} L${x1 + r} ${y - r * 1.05} M${x2 + r * 1.3} ${y - r * 1.7} L${x2 - r} ${y - r * 1.05}" stroke="#222" stroke-width="${Math.max(3, r * .45)}" stroke-linecap="round"/>`}`;
+  const mouth = (cx, y, w = 22, o = {}) => dead
+    ? `<path d="M${cx - w * .7} ${y + 4} Q${cx} ${y - 4} ${cx + w * .7} ${y + 4}" stroke="#222" stroke-width="3.5" fill="none" stroke-linecap="round"/>`
+    : `<path d="M${cx - w} ${y} Q${cx} ${y + w * .9} ${cx + w} ${y} Z" fill="#3b0d0d"/>` +
+      (o.noFang ? "" : `<path d="M${cx - w * .6} ${y + 1} l${w * .18} ${w * .4} l${w * .18} ${-w * .36} M${cx + w * .25} ${y + 1} l${w * .18} ${w * .36} l${w * .18} ${-w * .4}" fill="#fff"/>`);
+  const badge = (cx, cy, r = 13) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#fff" opacity=".92"/><text x="${cx}" y="${cy + r * .4}" text-anchor="middle" font-size="${r * 1.1}" font-weight="800" fill="${D}">${m.item}</text>`;
+  const crown = (cx, top, s = 1) => m.rank ? `<path d="M${cx - 20 * s} ${top + 20 * s} L${cx - 16 * s} ${top} L${cx - 6 * s} ${top + 12 * s} L${cx} ${top - 4 * s} L${cx + 6 * s} ${top + 12 * s} L${cx + 16 * s} ${top} L${cx + 20 * s} ${top + 20 * s} Z" fill="#facc15" stroke="#a16207" stroke-width="2.5"/>` : "";
+  const shadow = `<ellipse cx="100" cy="182" rx="62" ry="7" fill="rgba(0,0,0,.15)"/>`;
+  const S = `stroke="${D}" stroke-width="4" stroke-linejoin="round"`;
+
+  const shapes = {
+    paper: () => `${shadow}
+      <rect x="58" y="34" width="96" height="134" rx="4" fill="#fff" ${S} transform="rotate(6 106 100)"/>
+      <path d="M44 120 Q24 120 26 100" stroke="${D}" stroke-width="9" fill="none" stroke-linecap="round"/>
+      <path d="M150 120 Q172 120 170 100" stroke="${D}" stroke-width="9" fill="none" stroke-linecap="round"/>
+      <path d="M46 36 H124 L148 60 V172 H46 Z" fill="${C}" ${S}/>
+      <path d="M124 36 V60 H148" fill="${D}" opacity=".35" ${S}/>
+      <path d="M60 140 H134 M60 152 H134 M60 164 H112" stroke="${D}" stroke-width="3" opacity=".4"/>
+      ${eyes(78, 116, 82, 10)}${mouth(97, 108, 18)}${badge(126, 150, 11)}`,
+    stamp: () => `${shadow}
+      <path d="M58 92 L44 56 L74 82 Z M142 92 L156 56 L126 82 Z" fill="${D}"/>
+      <circle cx="100" cy="40" r="20" fill="#7a4a2a" stroke="#4a2a14" stroke-width="4"/>
+      <rect x="86" y="54" width="28" height="30" fill="#7a4a2a" stroke="#4a2a14" stroke-width="4"/>
+      <rect x="50" y="80" width="100" height="92" rx="16" fill="${C}" ${S}/>
+      <rect x="50" y="156" width="100" height="16" rx="6" fill="${D}"/>
+      ${eyes(80, 120, 110, 10)}${mouth(100, 132, 18)}
+      <circle cx="100" cy="40" r="11" fill="#fff" opacity=".9"/><text x="100" y="45" text-anchor="middle" font-size="13" font-weight="900" fill="#b91c1c">印</text>`,
+    ghost: () => `${shadow}
+      <path d="M40 116 Q36 44 100 40 Q164 44 160 116 L160 168 Q150 154 140 168 Q130 154 120 168 Q110 154 100 168 Q90 154 80 168 Q70 154 60 168 Q50 154 40 168 Z" fill="${C}" ${S}/>
+      <path d="M40 112 Q18 116 22 92 M160 112 Q182 116 178 92" stroke="${D}" stroke-width="9" fill="none" stroke-linecap="round"/>
+      <rect x="70" y="120" width="60" height="44" rx="3" fill="#fff" stroke="${D}" stroke-width="2" transform="rotate(-6 100 140)"/>
+      <path d="M78 132 H118 M78 142 H122 M78 152 H108" stroke="${D}" stroke-width="2" opacity=".5" transform="rotate(-6 100 140)"/>
+      ${eyes(80, 120, 82, 11)}${mouth(100, 104, 16, { noFang:true })}`,
+    dragon: () => `${shadow}
+      <path d="M48 96 L6 56 L20 104 L2 112 L44 128 Z M152 96 L194 56 L180 104 L198 112 L156 128 Z" fill="${D}" opacity=".9"/>
+      <path d="M150 160 Q190 168 186 140 Q184 128 174 134" stroke="${C}" stroke-width="12" fill="none" stroke-linecap="round"/>
+      <ellipse cx="100" cy="132" rx="54" ry="46" fill="${C}" ${S}/>
+      <ellipse cx="100" cy="142" rx="30" ry="30" fill="#f6e7bd" opacity=".9"/>
+      <path d="M68 46 Q56 14 76 10 Q72 30 84 42 Z M132 46 Q144 14 124 10 Q128 30 116 42 Z" fill="#f6e7bd" stroke="${D}" stroke-width="3"/>
+      <circle cx="100" cy="74" r="38" fill="${C}" ${S}/>
+      <ellipse cx="100" cy="96" rx="26" ry="16" fill="#f6e7bd" ${S}/>
+      <circle cx="92" cy="92" r="3" fill="${D}"/><circle cx="108" cy="92" r="3" fill="${D}"/>
+      ${eyes(84, 116, 68, 9)}${dead ? mouth(100, 104, 12) : `<path d="M86 104 l4 7 l4 -6 M106 105 l4 6 l4 -7" fill="#fff" stroke="${D}" stroke-width="1"/>`}
+      ${crown(100, 22, .9)}${badge(100, 148, 13)}
+      <ellipse cx="74" cy="176" rx="15" ry="7" fill="${D}"/><ellipse cx="126" cy="176" rx="15" ry="7" fill="${D}"/>`,
+    lazy: () => `${shadow}
+      <ellipse cx="100" cy="140" rx="80" ry="40" fill="${C}" ${S}/>
+      <path d="M40 126 Q30 108 46 102 M160 126 Q170 108 154 102" stroke="${C}" stroke-width="16" fill="none" stroke-linecap="round"/>
+      ${eyes(78, 122, 132, 11, { sleepy:true })}
+      ${dead ? mouth(100, 152, 12) : `<ellipse cx="100" cy="154" rx="8" ry="5" fill="#3b0d0d"/><path d="M106 156 Q110 166 108 170" stroke="#7dd3fc" stroke-width="3" fill="none" stroke-linecap="round"/>`}
+      ${dead ? "" : `<text x="150" y="88" font-size="20" font-weight="900" fill="${D}">Z</text><text x="166" y="68" font-size="15" font-weight="900" fill="${D}">z</text><text x="178" y="52" font-size="11" font-weight="900" fill="${D}">z</text>`}
+      ${badge(60, 150, 11)}`,
+    twins: () => `${shadow}
+      <path d="M22 84 L30 52 L48 74 Z M82 84 L74 52 L56 74 Z" fill="${D}"/>
+      <path d="M118 84 L126 52 L144 74 Z M178 84 L170 52 L152 74 Z" fill="${D}"/>
+      <circle cx="52" cy="124" r="44" fill="${C}" ${S}/>
+      <circle cx="148" cy="124" r="44" fill="${C}" ${S} style="filter:hue-rotate(40deg)"/>
+      ${eyes(38, 66, 112, 8)}${mouth(52, 136, 12)}
+      ${eyes(134, 162, 112, 8)}${mouth(148, 136, 12)}
+      <path d="M92 150 Q100 140 108 150" stroke="${D}" stroke-width="5" fill="none" stroke-linecap="round"/>
+      ${badge(100, 168, 11)}`,
+    noodle: () => `${shadow}
+      <ellipse cx="100" cy="128" rx="68" ry="50" fill="${C}" ${S}/>
+      ${[...Array(9)].map((_, i) => `<path d="M${40 + i * 4} ${100 + (i % 3) * 18} C ${70 + i * 3} ${60 + i * 7}, ${110 - i * 2} ${180 - i * 6}, ${160 - i * 3} ${96 + (i % 4) * 14}" stroke="${i % 2 ? D : "#f9d77e"}" stroke-width="4" fill="none" opacity=".75"/>`).join("")}
+      <circle cx="58" cy="150" r="11" fill="#9a3412"/><circle cx="146" cy="146" r="10" fill="#9a3412"/>
+      <path d="M150 70 L176 22 M160 74 L184 30 M144 66 L168 18" stroke="#9ca3af" stroke-width="4" stroke-linecap="round"/><rect x="138" y="62" width="26" height="14" rx="3" fill="#9ca3af" transform="rotate(25 150 70)"/>
+      ${eyes(80, 120, 108, 11)}${mouth(100, 132, 16)}`,
+    tower: () => `${shadow}
+      <path d="M150 176 L150 40" stroke="#6b4524" stroke-width="5"/><path d="M150 26 L158 46 L142 46 Z" fill="#9ca3af" stroke="#4b5563" stroke-width="2"/>
+      <path d="M66 172 V60 Q66 22 100 22 Q134 22 134 60 V172 Z" fill="${C}" ${S}/>
+      <path d="M66 96 H134 M66 132 H134" stroke="${D}" stroke-width="4"/>
+      <path d="M66 112 Q50 116 52 132 M134 112 Q150 116 146 100" stroke="${D}" stroke-width="9" fill="none" stroke-linecap="round"/>
+      ${eyes(86, 114, 64, 9)}${mouth(100, 82, 12, { noFang:true })}${badge(100, 152, 13)}`,
+    bat: () => `${shadow}
+      <path d="M68 104 Q40 60 4 70 Q20 84 14 98 Q30 94 34 110 Q50 100 60 120 Z M132 104 Q160 60 196 70 Q180 84 186 98 Q170 94 166 110 Q150 100 140 120 Z" fill="${D}" ${S}/>
+      <path d="M70 72 L66 30 L92 62 Z M130 72 L134 30 L108 62 Z" fill="${C}" ${S}/>
+      <circle cx="100" cy="110" r="44" fill="${C}" ${S}/>
+      ${eyes(84, 116, 100, 10, { pupil:"#dc2626" })}${mouth(100, 124, 16)}${badge(100, 146, 11)}
+      <path d="M86 154 l-4 14 M114 154 l4 14" stroke="${D}" stroke-width="5" stroke-linecap="round"/>`,
+    shadow: () => `
+      <path d="M100 30 Q160 34 158 104 Q156 146 178 176 Q150 164 140 178 Q126 160 112 180 Q100 162 86 180 Q74 160 60 178 Q50 164 22 176 Q44 146 42 104 Q40 34 100 30 Z" fill="${C}" opacity=".9"/>
+      <path d="M100 30 Q160 34 158 104" stroke="${D}" stroke-width="4" fill="none" opacity=".6"/>
+      <path d="M30 60 Q50 40 40 20 M170 60 Q150 40 160 20" stroke="${C}" stroke-width="6" fill="none" opacity=".5" stroke-linecap="round"/>
+      ${eyes(80, 120, 88, 13, { glow:"#facc15" })}
+      ${dead ? mouth(100, 120, 14) : `<path d="M74 118 L84 126 L92 118 L100 126 L108 118 L116 126 L126 118" stroke="#facc15" stroke-width="3" fill="none" stroke-linejoin="round"/>`}
+      ${badge(100, 152, 12)}`,
+    fortress: () => `${shadow}
+      <path d="M46 60 L74 40 H170 L142 60 Z" fill="${C}" ${S} style="filter:brightness(1.3)"/>
+      <path d="M142 60 L170 40 V150 L142 172 Z" fill="${D}" ${S}/>
+      <rect x="46" y="60" width="96" height="112" fill="${C}" ${S}/>
+      <path d="M52 60 V48 H64 V60 M80 60 V48 H92 V60 M108 60 V48 H120 V60" fill="${C}" ${S}/>
+      ${dead ? eyes(80, 108, 100, 9) : `<rect x="58" y="92" width="72" height="20" rx="10" fill="#111"/><ellipse cx="94" cy="102" rx="14" ry="7" fill="#ef4444"/><circle cx="94" cy="102" r="3" fill="#fff"/>`}
+      <rect x="74" y="128" width="40" height="44" rx="20" fill="#111" opacity=".8"/>
+      ${crown(94, 16, 1)}${badge(94, 150, 12)}`,
+    owl: () => `${shadow}
+      <path d="M54 66 L46 30 L80 54 Z M146 66 L154 30 L120 54 Z" fill="${D}"/>
+      <ellipse cx="100" cy="112" rx="60" ry="64" fill="${C}" ${S}/>
+      <path d="M44 110 Q30 140 56 168 L62 120 Z M156 110 Q170 140 144 168 L138 120 Z" fill="${D}" opacity=".8"/>
+      <ellipse cx="100" cy="140" rx="34" ry="32" fill="#f3e3c3"/>
+      <circle cx="78" cy="88" r="20" fill="#fff" stroke="${D}" stroke-width="4"/><circle cx="122" cy="88" r="20" fill="#fff" stroke="${D}" stroke-width="4"/>
+      ${dead ? eyes(78, 122, 88, 9) : `<circle cx="80" cy="90" r="10" fill="#222"/><circle cx="120" cy="90" r="10" fill="#222"/><circle cx="83" cy="86" r="3" fill="#fff"/><circle cx="123" cy="86" r="3" fill="#fff"/><path d="M58 64 L94 76 M142 64 L106 76" stroke="#222" stroke-width="5" stroke-linecap="round"/>`}
+      <path d="M92 104 L108 104 L100 120 Z" fill="#f59e0b" stroke="#b45309" stroke-width="2"/>
+      ${badge(100, 146, 14)}
+      <path d="M84 174 l-6 6 m6 -6 l0 8 m0 -8 l6 6 M116 174 l-6 6 m6 -6 l0 8 m0 -8 l6 6" stroke="#b45309" stroke-width="4" stroke-linecap="round"/>`,
+    zombie: () => `${shadow}
+      <rect x="72" y="94" width="56" height="62" rx="8" fill="#6b7280" ${S}/>
+      <path d="M72 140 L80 150 L88 140 L96 152 L104 140 L112 152 L120 140 L128 150" stroke="${D}" stroke-width="3" fill="none"/>
+      <path d="M74 104 H22 M126 104 H178" stroke="${C}" stroke-width="16" stroke-linecap="round"/>
+      <rect x="160" y="78" width="32" height="40" rx="2" fill="#fff" stroke="${D}" stroke-width="2" transform="rotate(10 176 98)"/>
+      <path d="M166 90 H186 M166 98 H186 M166 106 H180" stroke="${D}" stroke-width="2" opacity=".5" transform="rotate(10 176 98)"/>
+      <path d="M84 156 V178 M116 156 V178" stroke="#4b5563" stroke-width="14" stroke-linecap="round"/>
+      <circle cx="100" cy="62" r="34" fill="${C}" ${S}/>
+      <path d="M74 44 L82 50 M78 40 L80 54" stroke="${D}" stroke-width="2.5"/>
+      ${eyes(86, 116, 60, dead ? 8 : 9, { noBrow:true })}${mouth(100, 80, 12, { noFang:true })}
+      ${badge(100, 124, 11)}`,
+    hydra: () => `${shadow}
+      <path d="M80 140 Q60 100 52 72 M100 136 Q100 90 100 50 M120 140 Q140 100 148 72" stroke="${C}" stroke-width="20" fill="none" stroke-linecap="round"/>
+      <path d="M80 140 Q60 100 52 72 M100 136 Q100 90 100 50 M120 140 Q140 100 148 72" stroke="${D}" stroke-width="2" fill="none" opacity=".4"/>
+      <ellipse cx="100" cy="150" rx="62" ry="30" fill="${C}" ${S}/>
+      ${[[52, 66], [100, 44], [148, 66]].map(([x, y]) => `
+        <path d="M${x - 14} ${y - 12} L${x - 20} ${y - 32} L${x - 4} ${y - 18} Z M${x + 14} ${y - 12} L${x + 20} ${y - 32} L${x + 4} ${y - 18} Z" fill="#f6e7bd" stroke="${D}" stroke-width="2"/>
+        <ellipse cx="${x}" cy="${y}" rx="22" ry="19" fill="${C}" ${S}/>
+        ${eyes(x - 8, x + 8, y - 3, 5)}${mouth(x, y + 7, 7)}`).join("")}
+      ${badge(100, 156, 13)}`,
+    oni: () => `${shadow}
+      <path d="M150 170 L172 60" stroke="#57534e" stroke-width="16" stroke-linecap="round"/>
+      ${[70, 86, 102, 118].map(y => `<circle cx="${172 - (y - 60) * .2}" cy="${y}" r="3.5" fill="#d6d3d1"/>`).join("")}
+      <rect x="62" y="92" width="76" height="66" rx="18" fill="${C}" ${S}/>
+      <path d="M62 140 H138 V162 H62 Z" fill="#facc15" stroke="${D}" stroke-width="3"/>
+      <path d="M70 140 L76 162 M88 140 L92 162 M108 140 L112 162 M126 140 L130 162" stroke="#222" stroke-width="5"/>
+      <path d="M62 104 Q40 116 48 140 M138 104 Q158 110 160 140" stroke="${C}" stroke-width="16" fill="none" stroke-linecap="round"/>
+      <path d="M80 164 V178 M120 164 V178" stroke="${C}" stroke-width="16" stroke-linecap="round"/>
+      <path d="M64 50 Q60 22 82 26 Q86 10 100 18 Q116 8 120 26 Q142 22 136 50 Z" fill="#292524"/>
+      <path d="M100 26 L92 2 L110 22 Z" fill="#f6e7bd" stroke="${D}" stroke-width="2"/>
+      <circle cx="100" cy="62" r="32" fill="${C}" ${S}/>
+      ${eyes(86, 114, 58, 9, { pupil:"#ca8a04" })}${mouth(100, 76, 14)}${badge(100, 118, 12)}`,
+    golem: () => `${shadow}
+      <path d="M34 92 L56 84 L62 132 L38 140 Z M166 92 L144 84 L138 132 L162 140 Z" fill="${C}" ${S}/>
+      <path d="M30 140 L48 134 L54 160 L32 164 Z M170 140 L152 134 L146 160 L168 164 Z" fill="${D}" ${S}/>
+      <path d="M58 80 L144 74 L152 150 L118 168 L72 166 L50 140 Z" fill="${C}" ${S}/>
+      <path d="M74 166 L70 182 L94 182 L92 166 M108 166 L106 182 L130 182 L128 166" fill="${D}" ${S}/>
+      <path d="M76 30 L128 28 L136 70 L104 82 L70 72 Z" fill="${C}" ${S}/>
+      <path d="M120 96 L110 112 L118 120 M66 118 L80 128" stroke="${D}" stroke-width="3" fill="none"/>
+      <path d="M58 80 Q70 74 80 82 M130 76 Q140 70 146 80" stroke="#65a30d" stroke-width="6" fill="none" stroke-linecap="round"/>
+      ${eyes(90, 116, 52, 8, { glow: dead ? null : "#fb923c" })}${dead ? mouth(103, 66, 9) : `<path d="M92 66 H114" stroke="#222" stroke-width="4" stroke-linecap="round"/>`}
+      ${badge(100, 128, 14)}`,
+    king: () => `${shadow}
+      <path d="M44 176 Q40 110 100 100 Q160 110 156 176 Z" fill="#b91c1c" ${S}/>
+      <path d="M44 176 Q40 110 100 100 Q160 110 156 176" stroke="#fff" stroke-width="10" fill="none"/>
+      <path d="M100 104 V176" stroke="#fff" stroke-width="10"/>
+      ${[56, 66, 140, 150].map((x, i) => `<circle cx="${x}" cy="${150 - i % 2 * 20}" r="2" fill="#222"/>`).join("")}
+      <path d="M160 176 L172 70" stroke="#a16207" stroke-width="6"/><circle cx="172" cy="64" r="10" fill="#facc15" stroke="#a16207" stroke-width="3"/>
+      <circle cx="100" cy="72" r="34" fill="${C}" ${S}/>
+      <path d="M70 80 Q68 136 100 140 Q132 136 130 80 Q120 92 100 92 Q80 92 70 80 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="3"/>
+      <path d="M84 92 Q92 86 100 92 Q108 86 116 92" stroke="#e2e8f0" stroke-width="6" fill="none" stroke-linecap="round"/>
+      ${eyes(86, 114, 66, 8, { noBrow:true })}
+      ${dead ? "" : `<path d="M74 54 L96 58 M126 54 L104 58" stroke="#f8fafc" stroke-width="6" stroke-linecap="round"/>`}
+      <path d="M68 46 L72 14 L86 32 L100 8 L114 32 L128 14 L132 46 Z" fill="#facc15" stroke="#a16207" stroke-width="3"/>
+      <circle cx="100" cy="30" r="4" fill="#2563eb"/>
+      ${badge(100, 158, 12)}`,
+    demonlord: () => `
+      ${dead ? "" : `<ellipse cx="100" cy="104" rx="96" ry="84" fill="#a855f7" opacity=".18"/>`}${shadow}
+      <path d="M66 96 Q30 30 2 44 Q14 60 6 78 Q24 74 22 96 Q40 88 44 110 Q56 98 64 120 Z M134 96 Q170 30 198 44 Q186 60 194 78 Q176 74 178 96 Q160 88 156 110 Q144 98 136 120 Z" fill="#160a26" stroke="#7c3aed" stroke-width="2"/>
+      <path d="M46 178 Q50 100 100 92 Q150 100 154 178 Z" fill="#7f1d1d" stroke="#160a26" stroke-width="4"/>
+      <path d="M70 178 Q74 116 100 110 Q126 116 130 178 Z" fill="${C}" stroke="#160a26" stroke-width="3"/>
+      <path d="M68 52 Q40 40 48 6 Q56 30 80 40 Z M132 52 Q160 40 152 6 Q144 30 120 40 Z" fill="#e5e7eb" stroke="#160a26" stroke-width="3"/>
+      <circle cx="100" cy="70" r="34" fill="${C}" stroke="#160a26" stroke-width="4"/>
+      ${eyes(86, 114, 66, 10, { glow: dead ? null : "#ef4444" })}${mouth(100, 84, 14)}
+      <path d="M72 42 L76 12 L88 30 L100 4 L112 30 L124 12 L128 42 Z" fill="#facc15" stroke="#a16207" stroke-width="3"/>
+      <circle cx="100" cy="26" r="4" fill="#ef4444"/>
+      ${badge(100, 142, 14)}`
+  };
+  const inner = (shapes[m.shape] || shapes.ghost)();
+  return `<svg viewBox="0 0 200 190" width="${size}" height="${size * .95}" xmlns="http://www.w3.org/2000/svg" aria-label="${m.name}">${inner}</svg>`;
+}
+
+function campaignMap(today) {
+  const cur = campaignDay(today);
+  let won = 0;
+  const dots = BOSSES.map((m, i) => {
+    const d = dateOfDay(i + 1), b = bossState(d), n = i + 1;
+    let cls = "dot", label = String(new Date(dayNum(d) * 864e5).getUTCDate());
+    if (n < cur) { if (b.hp === 0) { cls += " won"; won++; } else cls += " lost"; }
+    else if (n === cur) { cls += " now"; if (b.hp === 0) { cls += " won"; won++; } }
+    if (m.rank) cls += " " + m.rank;
+    return h("span", { class: cls, title: `${fmtDate(d)} ${m.name}` }, m.rank === "last" ? "👑" : label);
+  });
+  return h("div", {},
+    h("div", { class:"map" }, dots),
+    h("div", { class:"muted", style:"font-size:12px;margin-top:4px" }, `討伐 ${won} / ${BOSSES.length}　（12/17 最終決戦 → 12/18 テスト本番）`));
+}
+
+// 点数ルールの説明（ボス画面・成績画面で共通）
+function rulesBox(title, open) {
+  const rows = [
+    ["✏️", "出題する", `+${DMG.post}`, `+${EXP.post}`, `1日${POST_CAP}問まで点数あり`],
+    ["⭐", "自分の問題がお気に入りされる", "—", `+${EXP.fav}`, "1人につき"],
+    ["⭕", "今日・昨日の問題に正解", `+${DMG.fresh}`, `+${EXP.fresh}`, "早く解くほどお得"],
+    ["⭕", "それより前の問題に正解", `+${DMG.ok}`, `+${EXP.ok}`, ""],
+    ["❌", "不正解", "0", "0", "解き直しで取り返せる"],
+    ["🔁", "間違えた問題を解き直して初めて正解", `+${DMG.retry1}`, `+${EXP.retry1}`, "1問1回だけ"]
+  ];
+  S.rulesOpen ??= {};
+  return h("details", { class:"rules", open: !!(S.rulesOpen[title] ?? open), ontoggle: e => { S.rulesOpen[title] = e.target.open; } },
+    h("summary", {}, title),
+    h("table", {},
+      h("tr", {}, h("th", {}, "やること"), h("th", { style:"white-space:nowrap" }, "⚔️ダメージ"), h("th", { style:"white-space:nowrap" }, "✨EXP")),
+      rows.map(([ic, act, dmg, exp, note]) => h("tr", {},
+        h("td", {}, h("div", {}, ic + " " + act), note ? h("div", { class:"muted", style:"font-size:11px" }, note) : null),
+        h("td", { class:"num" }, dmg), h("td", { class:"num" }, exp)))),
+    h("ul", { class:"rnotes" },
+      h("li", {}, "⚔️ダメージ：チームでボスに与える攻撃。その日の問題への出題・回答と、その日の解き直しが、その日のボスに入ります。"),
+      h("li", {}, "✨EXP：自分の経験値。たまるとレベルが上がり、アバターの装備が増えます。"),
+      h("li", {}, `目安：毎日「${TARGET_POSTS}問出題＋今日・昨日の問題に5問正解」で12/17にLv${MAX_LV}。`)));
+}
+
+function bossCard() {
+  const t = todayJST(), b = bossState(t);
+  if (!b) {
+    const before = campaignDay(t) < 1;
+    const first = BOSSES[0];
+    const art = h("div", { class:"boss-art", style:"filter:brightness(0) opacity(.35)" }); art.innerHTML = monsterSVG(first, false, 120);
+    return h("section", { class:"card boss" },
+      h("div", { class:"boss-head" }, h("span", { class:"muted" }, before ? "冒険の始まり" : "冒険の記録"),
+        h("b", {}, before ? "12/1 開戦！" : t === "2026-12-18" ? "今日はテスト本番！" : "おつかれさまでした")),
+      before ? art : null,
+      h("p", { class:"muted" }, before ? `あと${1 - campaignDay(t)}日で最初のボスが現れます。今のうちに問題を作っておこう！`
+        : t === "2026-12-18" ? "17日間の冒険の成果を本番で発揮しよう！ 🍀 健闘を祈ります" : "12/1〜12/17のボス討伐の記録です。"),
+      campaignMap(t));
+  }
+  const dead = b.hp === 0;
+  const art = h("div", { class: "boss-art" + (dead ? " dead" : "") });
+  art.innerHTML = monsterSVG(b.m, dead);
+  if (dead) art.append(h("div", { class:"stamp" }, "討伐！"));
+  const ratio = b.hp / b.maxHp;
+  const tag = b.m.rank === "last" ? "ラスボス" : b.m.rank === "mid" ? "中ボス" : `${b.n}日目のボス`;
+  const myPosts = b.posters[uid()] || 0;
+  const tc = todayClear(), cleared = tc.total > 0 && tc.done === tc.total;
+  return h("section", { class:"card boss" + (b.m.rank ? " " + b.m.rank : "") },
+    h("div", { class:"boss-head" }, h("span", { class:"muted" }, `${fmtDate(t)} ${tag}`), h("b", {}, b.m.name)),
+    art,
+    h("div", { class:"hpbar" + (ratio <= .3 ? " low" : "") }, h("span", { style:`width:${ratio * 100}%` })),
+    h("div", { class:"row", style:"justify-content:space-between;font-size:13px;margin-top:4px" },
+      h("b", {}, `HP ${b.hp} / ${b.maxHp}`, h("span", { class:"muted", style:"font-weight:400;font-size:11px" }, `（${b.members}人用）`)),
+      h("span", { class:"muted" }, dead ? "🎉 チームの勝利！" : `あと ${b.hp} ダメージ`)),
+    h("div", { class:"posters" }, activeUsers().map(u => {
+      const c = b.posters[u.id] || 0;
+      return h("span", { class: "pchip" + (c ? " on" : "") }, heroEl(levelOf(expOf(u.id).total).L, 18, c ? "" : "sleep"),
+        (c ? "" : "💤 ") + u.name + (c > 1 ? ` ×${c}` : ""));
+    })),
+    h("div", { class:"quota" },
+      h("span", { class: myPosts >= TARGET_POSTS ? "ok" : myPosts >= QUOTA_POSTS ? "half" : "" },
+        `出題 ${myPosts}/${TARGET_POSTS} ${myPosts >= TARGET_POSTS ? "✅" : myPosts >= QUOTA_POSTS ? "（ノルマ達成）" : ""}`),
+      h("span", { class: cleared ? "ok" : "" }, `今日の問題 ${tc.done}/${tc.total} ${cleared ? "✅" : ""}`),
+      h("span", {}, `目標 Lv${paceLv(t)}`)),
+    h("div", { class:"dmgrow" },
+      h("span", {}, "今日のダメージ"),
+      h("span", {}, `✏️出題 ${b.postPts}`), h("span", {}, `⭕正解 ${b.okPts}`), h("span", {}, `🔁解き直し ${b.retryDmg}`)),
+    rulesBox("⚔️ ダメージとEXPのルール"),
+    campaignMap(t));
+}
+
+/* ---------- 出題が途切れたときのお知らせ（本人の画面だけ） ---------- */
+const ALERT_DAYS = 3;   // 何日間出題がないとアラートを出すか（土日も数える）
+function postGap() {
+  const t = todayJST();
+  if (!bossState(t)) return null;                           // 冒険期間中だけ
+  const mine = S.questions.filter(q => q.authorUid === uid());
+  if (mine.some(q => q.date === t)) return null;            // 今日出題済みなら出さない
+  const last = mine.map(q => q.date).sort().pop() || null;
+  const jms = S.users[uid()]?.joined?.toMillis?.();
+  const from = [CAMPAIGN_START, jms ? jstDay(jms) : null].filter(Boolean).sort().pop(); // 開始日か参加日の遅いほう
+  const base = last && last >= from ? dayNum(last) + 1 : dayNum(from);
+  return { missed: Math.max(0, dayNum(t) - base), last };   // 今日を除く、出題のなかった日数
+}
+
+function gapBanner() {
+  const g = postGap(); if (!g || g.missed < 2) return null;
+  const strong = g.missed >= ALERT_DAYS;
+  return h("section", { class: "gapbanner" + (strong ? " strong" : "") },
+    h("span", { class:"gi" }, strong ? "⚠️" : "⏰"),
+    h("div", { style:"flex:1" },
+      h("b", {}, strong ? `${g.missed}日間出題していません` : "2日間出題がありません"),
+      h("div", {}, `1問出せばボスに${DMG.post}ダメージ・EXP+${EXP.post}`)),
+    h("button", { class:"btn small", onclick: () => go("compose") }, "作問する"));
+}
+
+function maybeGapPopup() {
+  const g = postGap(); if (!g || g.missed < ALERT_DAYS) return;
+  const t = todayJST(), key = "gapAlert:" + uid();
+  let shown = S.gapShown === t;
+  try { shown = shown || localStorage.getItem(key) === t; } catch (e) {}
+  if (shown || document.querySelector(".celebrate")) return;
+  S.gapShown = t; try { localStorage.setItem(key, t); } catch (e) {}
+  const b = bossState(t), e = expOf(uid()).total, goal = paceLv(t), need = Math.max(0, needFor(goal) - e);
+  const close = () => el.remove();
+  const el = h("div", { class:"celebrate gap", onclick: ev => { if (ev.target === el) close(); } },
+    h("div", { class:"cbox" },
+      h("div", { style:"font-size:38px" }, "⏰"),
+      h("div", { style:"font-size:19px;font-weight:800;margin:4px 0 6px" }, `${g.missed}日間、出題がありません`),
+      h("div", { class:"muted", style:"line-height:1.7" },
+        g.last ? `最後の出題は ${fmtDate(g.last)} です。` : "まだ出題がありません。", h("br"), "ボスがあなたの一撃を待っています。"),
+      h("div", { class:"quota", style:"margin:12px 0" },
+        h("span", { class:"" }, `ボス HP ${b.hp} / ${b.maxHp}`),
+        need ? h("span", { class:"half" }, `目標Lv${goal}まで あと${need}EXP`) : h("span", { class:"ok" }, "レベルはペース順調")),
+      h("button", { class:"btn primary", onclick: () => { close(); go("compose"); } }, `今日の1問を作る（+${DMG.post}点）`),
+      h("button", { class:"back", style:"margin-top:8px;padding:0", onclick: close }, "あとで")));
+  document.body.append(el);
+}
+
+/* 今日 */
+function viewToday() {
+  const t = todayJST();
+  const todays = S.questions.filter(q => q.date === t);
+  const mine = todays.filter(q => q.authorUid === uid());
+  const others = todays.filter(q => q.authorUid !== uid());
+  const pastTodo = S.questions.filter(q => q.date !== t && status(q) === "todo").length;
+  return [
+    gapBanner(),
+    bossCard(),
+    h("section", { class:"card" }, h("h2", {}, `今日の問題（${fmtDate(t)}）`),
+      others.length ? others.map(qCard) : h("p", { class:"muted" }, "まだ出題がありません")),
+    h("section", { class:"card" }, h("h2", {}, `あなたの出題（今日 ${mine.length}問）`),
+      mine.map(qCard),
+      h("button", { class: "btn" + (mine.length < TARGET_POSTS ? " primary" : ""), onclick: () => go("compose") },
+        mine.length === 0 ? "今日の1問目を作る（ノルマ）" : mine.length === 1 ? "2問目を作る（今日の目標）" : "＋ 追加で出題する（ボスに大ダメージ）")),
+    pastTodo ? h("section", { class:"card" },
+      h("p", { class:"muted", style:"margin-top:0" }, `未回答の過去問が ${pastTodo} 問あります`),
+      h("button", { class:"btn", onclick: () => { S.filters = { ...DEFAULT_FILTERS, status:"todo" }; go("list"); } }, "未回答の問題を見る")) : null
+  ];
+}
+
+/* ---------- 文字の装飾：__下線__ ・ **太字** ・ !!赤字!! ---------- */
+const RICH = /(__[^_\n]+?__|\*\*[^*\n]+?\*\*|!![^!\n]+?!!)/;
+function rich(text) {
+  const frag = document.createDocumentFragment();
+  for (const part of String(text || "").split(RICH)) {
+    if (!part) continue;
+    let el = null;
+    if (/^__.+__$/.test(part)) el = h("u", { class:"ul" }, part.slice(2, -2));
+    else if (/^\*\*.+\*\*$/.test(part)) el = h("b", {}, part.slice(2, -2));
+    else if (/^!!.+!!$/.test(part)) el = h("span", { class:"red" }, part.slice(2, -2));
+    frag.append(el || document.createTextNode(part));
+  }
+  return frag;
+}
+const plain = text => String(text || "").replace(/__(.+?)__|\*\*(.+?)\*\*|!!(.+?)!!/g, (m, a, b, c) => a || b || c);
+
+// 最後に触った入力欄に、選んだ文字を装飾する記号をつける
+function decorate(mark) {
+  const el = S.lastField;
+  if (!el || !document.body.contains(el)) return toast("先に、装飾したい文字を入力欄で選んでください");
+  const v = el.value, a = el.selectionStart ?? v.length, b = el.selectionEnd ?? v.length;
+  const sel = v.slice(a, b) || "ここに文字";
+  el.value = v.slice(0, a) + mark + sel + mark + v.slice(b);
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+  el.focus(); el.setSelectionRange(a + mark.length, a + mark.length + sel.length);
+}
+function decoBar() {
+  return h("div", { class:"decobar" },
+    h("span", { class:"muted" }, "選んだ文字を："),
+    h("button", { class:"btn small", onmousedown: e => e.preventDefault(), onclick: () => decorate("__") }, h("u", {}, "下線")),
+    h("button", { class:"btn small", onmousedown: e => e.preventDefault(), onclick: () => decorate("**") }, h("b", {}, "太字")),
+    h("button", { class:"btn small", onmousedown: e => e.preventDefault(), onclick: () => decorate("!!") }, h("span", { class:"red" }, "赤字")));
+}
+function previewBox(id, text) {
+  const box = h("div", { class:"preview", id }); box.append(rich(text)); if (!text) box.hidden = true; return box;
+}
+function updatePreview(id, text) {
+  const box = document.getElementById(id); if (!box) return;
+  box.replaceChildren(rich(text)); box.hidden = !/__|\*\*|!!/.test(text);
+}
+
+/* ---------- 画像（端末で縮小してデータベースに保存） ---------- */
+// 画像ファイルを読み込む（blob: のURLを使わない方法を優先。アプリ内プレビューなどでも動くように）
+async function loadImage(file) {
+  if (window.createImageBitmap) {
+    try { return await createImageBitmap(file); } catch (e) { /* 次の方法へ */ }
+  }
+  const dataUrl = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
+  return await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("decode")); i.src = dataUrl; });
+}
+
+async function compressImage(file, maxSide = 1280, maxLen = 700000) {
+  const img = await loadImage(file);
+  const W = img.width || img.naturalWidth, H = img.height || img.naturalHeight;
+  let scale = Math.min(1, maxSide / Math.max(W, H)), q = .82, data = "";
+  for (let k = 0; k < 7; k++) {
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(W * scale)); c.height = Math.max(1, Math.round(H * scale));
+    const ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    data = c.toDataURL("image/jpeg", q);
+    if (data.length <= maxLen) return data;
+    q = Math.max(.5, q - .08); scale *= .85;
+  }
+  throw new Error("too large");
+}
+
+async function setDraftImage(key, file) {
+  if (!file) return;
+  if (file.type && !file.type.startsWith("image/")) return toast("画像ファイルを選んでください");
+  toast("画像を準備中…");
+  try { S.draft[key] = await compressImage(file); render(true); toast("画像を追加しました"); }
+  catch (err) {
+    console.error(err);
+    toast(String(err?.message) === "decode" ? "この形式の画像は読み込めませんでした（JPEG・PNGでお試しください）" : "画像を読み込めませんでした");
+  }
+}
+
+// 作問画面で画像を「貼り付け」たとき：問題文の欄なら問題の画像、解説の欄なら解説の画像にする
+document.addEventListener("paste", e => {
+  if (S.tab !== "compose") return;
+  const item = [...(e.clipboardData?.items || [])].find(it => it.type.startsWith("image/"));
+  if (!item) return;
+  e.preventDefault();
+  const key = document.activeElement?.dataset?.img || "qImage";
+  setDraftImage(key, item.getAsFile());
+});
+
+function imagePicker(key) {
+  const dr = S.draft;
+  const input = h("input", { type:"file", accept:"image/*", class:"fileinput", onchange: e => setDraftImage(key, e.target.files[0]) });
+  return h("div", { class:"imgpick" },
+    dr[key]
+      ? [h("img", { class:"thumb", src: dr[key], onclick: () => zoomImage(dr[key]) }),
+         h("button", { class:"btn small", onclick: () => { dr[key] = null; render(true); } }, "画像を削除")]
+      : h("button", { class:"btn small", onclick: () => input.click() }, key === "qImage" ? "🖼️ 問題に画像を追加" : "🖼️ 解説に画像を追加"),
+    input);
+}
+
+function qImageEl(q) {
+  S.imgCache ??= {};
+  const c = S.imgCache[q.id];
+  if (c === undefined) {
+    S.imgCache[q.id] = null; // 読み込み中
+    getDoc(doc(db, "qimages", q.id)).then(sn => { S.imgCache[q.id] = sn.exists() ? sn.data().data : ""; render(); })
+      .catch(e => { console.error(e); S.imgCache[q.id] = ""; render(); });
+  }
+  if (!c) return h("div", { class:"muted", style:"font-size:12px;margin:6px 0" }, c === "" ? "画像を読み込めませんでした" : "画像を読み込み中…");
+  return h("img", { class:"qimg", src: c, alt:"問題の画像", onclick: () => zoomImage(c) });
+}
+
+function zoomImage(src) {
+  const el = h("div", { class:"zoom", onclick: () => el.remove() }, h("img", { src }), h("span", {}, "タップで閉じる"));
+  document.body.append(el);
+}
+
+/* 作問 */
+function viewCompose() {
+  const t = todayJST();
+  const n = S.questions.filter(q => q.date === t && q.authorUid === uid()).length;
+  const dr = S.draft;
+  return [h("section", { class:"card" },
+    h("h2", {}, `今日の${n + 1}問目（${fmtDate(t)}）`),
+    n === 0 ? h("p", { class:"muted", style:"margin:0 0 4px" }, `ノルマは1日1問、目標は1日${TARGET_POSTS}問です。`)
+    : n < TARGET_POSTS ? h("p", { class:"quota-half" }, `✅ ノルマ（1問）達成！あと${TARGET_POSTS - n}問で今日の目標（${TARGET_POSTS}問）です。`)
+    : n < POST_CAP ? h("p", { class:"quota-done" }, `🎯 今日の目標（${TARGET_POSTS}問）達成！${POST_CAP}問目まではボスへのダメージ＋${DMG.post}、EXP＋${EXP.post}`)
+    : h("p", { class:"quota-done" }, `🎯 今日は${n}問出題済み！ これ以降の出題は点数なし（問題はみんなの練習になります）`),
+    h("label", { class:"f" }, "ジャンル"),
+    h("select", { onchange: e => dr.genre = e.target.value }, GENRES.map(g => {
+      const st = genreStats().find(r => r.g === g);
+      return h("option", { value:g, selected: g === dr.genre }, `${g}（${st ? st.n : 0}問${st?.short ? "・不足" : ""}）`);
+    })),
+    (() => { const sh = genreStats().filter(r => r.short).map(r => r.g);
+      return sh.length ? h("p", { class:"muted", style:"font-size:12px;margin:4px 0 0" }, `💡 問題が少ないジャンル：${sh.join("、")}`) : null; })(),
+    h("label", { class:"f" }, "問題文"),
+    h("textarea", { value: dr.text, placeholder:"問題文を入力（画像の貼り付けもOK）", "data-img":"qImage", maxlength:"1000",
+      onfocus: e => S.lastField = e.target, oninput: e => { dr.text = e.target.value; updatePreview("pvq", dr.text); } }),
+    decoBar(),
+    previewBox("pvq", /__|\*\*|!!/.test(dr.text) ? dr.text : ""),
+    imagePicker("qImage"),
+    h("label", { class:"f" }, "選択肢（正解の ◯ をタップ）"),
+    dr.choices.map((c, i) => h("div", { class:"optrow" },
+      h("input", { type:"radio", name:"ans", checked: dr.answer === i, onchange: () => { dr.answer = i; } }),
+      h("span", { class:"lbl" }, "ABCD"[i]),
+      h("input", { type:"text", value:c, placeholder:`選択肢${"ABCD"[i]}`, onfocus: e => S.lastField = e.target, oninput: e => { dr.choices[i] = e.target.value; } }))),
+    h("label", { class:"f" }, "解説（任意・解答後に表示）"),
+    h("textarea", { value: dr.explanation, placeholder:"なぜその答えになるか（画像の貼り付けもOK）", "data-img":"eImage", maxlength:"2000",
+      onfocus: e => S.lastField = e.target, oninput: e => { dr.explanation = e.target.value; updatePreview("pve", dr.explanation); } }),
+    decoBar(),
+    previewBox("pve", /__|\*\*|!!/.test(dr.explanation) ? dr.explanation : ""),
+    imagePicker("eImage"),
+    h("div", { style:"height:14px" }),
+    h("button", { class:"btn primary", onclick: submitQuestion }, "出題する")),
+    genreCard()];
+}
+
+async function submitQuestion(e) {
+  const dr = S.draft, text = dr.text.trim(), choices = dr.choices.map(c => c.trim());
+  if (!text) return toast("問題文を入力してください");
+  if (text.length > 1000) return toast("問題文は1000文字以内にしてください");
+  if (dr.explanation.trim().length > 2000) return toast("解説は2000文字以内にしてください");
+  if (choices.some(c => !c)) return toast("選択肢を4つとも入力してください");
+  if (new Set(choices).size < 4) return toast("同じ内容の選択肢があります");
+  if (dr.answer == null) return toast("正解の選択肢を選んでください");
+  const t = todayJST(), id = t + "_" + uid() + "_" + Date.now(), btn = e.currentTarget;
+  const prevN = S.questions.filter(q => q.date === t && q.authorUid === uid()).length;
+  btn.disabled = true; btn.textContent = "送信中…";
+  try {
+    const b = writeBatch(db);
+    if (dr.qImage) b.set(doc(db, "qimages", id), { data: dr.qImage });
+    b.set(doc(db, "questions", id), { hasImage: !!dr.qImage, date:t, authorUid:uid(), authorName:nameOf(uid()), genre:dr.genre, text, choices,
+      createdAt: serverTimestamp(), answerCount:0, correctCount:0, freshCount:0 });
+    b.set(doc(db, "keys", id), { answer: dr.answer, explanation: dr.explanation.trim(), ...(dr.eImage ? { image: dr.eImage } : {}) });
+    await b.commit();
+    S.draft = emptyDraft(); toast(prevN < POST_CAP ? `出題しました！ ボスに${DMG.post}ダメージ` : "出題しました！（今日の点数上限に達しています）"); go("today");
+  } catch (err) {
+    console.error(err); toast("出題できませんでした（" + (err.code || "error") + "）");
+    btn.disabled = false; btn.textContent = "出題する";
+  }
+}
+
+/* 問題詳細・解答 */
+function openQuestion(id) {
+  if (S.tab !== "detail") S.prevTab = S.tab;
+  S.openQ = id; S.detail = { picked:null, busy:false, key:null, others:null, loading:false, failed:false };
+  S.tab = "detail"; render(true); window.scrollTo(0, 0);
+}
+
+// 次の解き直しで正解したときにもらえる点（0なら練習のみ）
+function nextRetryPts(qid) {
+  const a = S.myAnswers[qid]; if (!a || a.correct) return 0;
+  const t = S.myTries[qid]; if (t && (t.log || []).includes(true)) return 0;
+  return (t?.log?.length || 0) === 0 ? DMG.retry1 : DMG.retry2;
+}
+
+function viewDetail() {
+  const back = h("button", { class:"back", onclick: () => go(S.prevTab) }, "‹ 戻る");
+  const q = S.qById[S.openQ];
+  if (!q) return [back, h("p", { class:"muted" }, "この問題は見つかりません（削除された可能性があります）")];
+  const d = S.detail, mine = q.authorUid === uid(), my = S.myAnswers[q.id], revealed = mine || !!my, key = d.key;
+  if (revealed && !key && !d.loading && !d.failed && !d.busy) loadReveal(q);
+  const others = d.others || [];
+  const pr = d.practice;                          // もう一度解く（練習・記録なし）
+  const practicing = !!(pr && !pr.done);
+  const hide = !revealed || practicing;
+
+  const choiceEls = q.choices.map((c, i) => {
+    let cls = "choice";
+    if (hide) { if ((practicing ? pr.picked : d.picked) === i) cls += " picked"; }
+    else if (key && i === key.answer) cls += " correct";
+    else if (pr ? pr.picked === i : (my && my.choice === i)) cls += " wrong";
+    const who = [];
+    if (!hide) {
+      if (my && my.choice === i) who.push(pr ? "あなた（初回）" : "あなた");
+      others.filter(a => a.choice === i).forEach(a => who.push(nameOf(a.uid, a.name)));
+    }
+    return h("button", { class:cls, disabled: !hide || d.busy,
+        onclick: () => { if (practicing) pr.picked = i; else d.picked = i; render(); } },
+      h("span", { class:"lbl" }, "ABCD"[i]), h("span", { class:"ctext" }, rich(c)),
+      who.length ? h("span", { class:"who" }, "👤 " + who.join("・")) : null);
+  });
+
+  let bottom;
+  if (!revealed) {
+    bottom = h("button", { class:"btn primary", disabled: d.picked == null || d.busy, onclick: () => submitAnswer(q, d.picked) },
+      d.busy ? "送信中…" : "この答えで回答する");
+  } else if (practicing) {
+    bottom = h("div", {},
+      h("p", { class:"muted" }, (pr.pts ? `解き直し（正解すると +${pr.pts}点・ボスにもダメージ）` : "解き直し（練習：点数は入りません）") + "。チームの正答率には影響しません"),
+      h("button", { class:"btn primary", disabled: pr.picked == null || !key,
+        onclick: () => { pr.done = true; saveTry(q, pr.picked === key.answer); render(); } }, "答え合わせ"),
+      h("button", { class:"btn", style:"margin-top:8px", onclick: () => { d.practice = null; render(); } }, "やめる"));
+  } else {
+    const prOk = pr && key && pr.picked === key.answer;
+    const r = rec(q.id);
+    bottom = h("div", {},
+      pr ? h("div", { class:"result " + (prOk ? "ok" : "ng") }, prOk ? "⭕ 正解！" : "❌ 不正解")
+         : my ? h("div", { class:"result " + (my.correct ? "ok" : "ng") }, my.correct ? "⭕ 正解！" : "❌ 不正解",
+             h("span", { style:"font-size:14px;margin-left:8px" }, my.correct
+               ? `+${my.at?.toMillis?.() && isFresh(q.date, jstDay(my.at.toMillis())) ? DMG.fresh : DMG.ok}点` : "解き直して正解すると+1点"))
+         : h("p", { class:"muted" }, "あなたの出題です"),
+      r ? h("div", { class:"myrec " + (r.everWrong ? "ng" : "ok") },
+            h("div", {}, h("b", {}, `あなたの記録：${r.n}回中${r.c}回正解（${Math.round(r.c / r.n * 100)}%）`)),
+            h("div", { class:"marks" }, marks(r)),
+            h("div", { class:"muted", style:"font-size:12px" },
+              (r.everWrong ? "⚠️ 間違えたことがある問題です" : "✅ これまで全部正解") + "　初回：" + (r.first ? "正解" : "不正解"))) : null,
+      key ? ((key.explanation || key.image) ? [h("label", { class:"f" }, "解説"),
+              key.explanation ? h("div", { class:"expl" }, rich(key.explanation)) : null,
+              key.image ? h("img", { class:"qimg", src: key.image, alt:"解説の画像", onclick: () => zoomImage(key.image) }) : null] : null)
+          : h("p", { class:"muted" }, d.failed ? "正解を読み込めませんでした" : "正解を読み込み中…"),
+      my && key ? h("button", { class:"btn", onclick: () => { d.practice = { picked:null, done:false, pts: nextRetryPts(q.id) }; render(); window.scrollTo(0, 0); } },
+        nextRetryPts(q.id) ? `🔁 もう一度解く（正解で+${nextRetryPts(q.id)}点）` : "🔁 もう一度解く（練習）") : null,
+      mine && q.answerCount === 0 ? h("button", { class:"btn danger", onclick: () => deleteQuestion(q) }, "この問題を削除する") : null);
+  }
+
+  const favN = favsOf(q.id).size;
+  return [h("div", { class:"row", style:"justify-content:space-between" }, back,
+      h("button", { class: "favbtn" + (isFav(q.id) ? " on" : ""), onclick: () => toggleFav(q) },
+        (isFav(q.id) ? "★ お気に入り" : "☆ お気に入り") + (favN ? `（${favN}人）` : ""))),
+    h("section", { class:"card" },
+    h("div", { class:"meta" }, h("span", { class:"chip" }, q.genre), h("span", {}, fmtDate(q.date)), h("span", {}, "出題：" + nameOf(q.authorUid, q.authorName))),
+    h("div", { class:"qtext" }, rich(q.text)),
+    q.hasImage ? qImageEl(q) : null,
+    h("div", { style:"margin:2px 0 4px" }, ratePill(q, true)),
+    choiceEls, bottom)];
+}
+
+async function loadReveal(q) {
+  const d = S.detail; d.loading = true;
+  try {
+    const k = await getDoc(doc(db, "keys", q.id));
+    const memberIds = Object.keys(S.users).filter(u => u !== uid() && u !== q.authorUid);
+    const others = await Promise.all(memberIds.map(u =>
+      getDoc(doc(db, "answers", q.id + "_" + u)).then(s => s.exists() ? s.data() : null).catch(() => null)));
+    if (S.detail !== d) return;
+    if (!k.exists()) d.failed = true; else d.key = k.data();
+    d.others = others.filter(Boolean);
+  } catch (e) { console.error(e); if (S.detail === d) d.failed = true; }
+  if (S.detail === d) { d.loading = false; render(); }
+}
+
+async function submitAnswer(q, choice) {
+  const d = S.detail; d.busy = true; render();
+  await postAnswer(q, choice);
+  if (S.detail === d) { d.busy = false; render(); }
+}
+
+// 本回答を保存して、正解ならtrue・不正解ならfalse・失敗ならnullを返す
+async function postAnswer(q, choice) {
+  const aid = q.id + "_" + uid();
+  // 正誤はサーバー側のルールで判定される。「正解」として保存→拒否されたら「不正解」として保存。
+  const attempt = async correct => {
+    const b = writeBatch(db);
+    b.set(doc(db, "answers", aid), { qid:q.id, uid:uid(), name:nameOf(uid()), choice, correct, at: serverTimestamp() });
+    const f = correct && isFresh(q.date, todayJST()) ? 1 : 0; // 今日・昨日の問題に正解
+    b.update(doc(db, "questions", q.id), { answerCount: increment(1), correctCount: increment(correct ? 1 : 0), freshCount: increment(f) });
+    b.update(doc(db, "users", uid()), { answered: increment(1), correct: increment(correct ? 1 : 0), fresh: increment(f), lastAid: aid });
+    await b.commit();
+  };
+  try {
+    try { await attempt(true); return true; }
+    catch (e) { if (e.code !== "permission-denied") throw e; await attempt(false); return false; }
+  } catch (e) { console.error(e); toast("回答を保存できませんでした（" + (e.code || "error") + "）"); return null; }
+}
+
+async function deleteQuestion(q) {
+  if (!confirm("この問題を削除しますか？")) return;
+  try {
+    const b = writeBatch(db);
+    b.delete(doc(db, "keys", q.id)); b.delete(doc(db, "questions", q.id));
+    if (q.hasImage) b.delete(doc(db, "qimages", q.id));
+    await b.commit(); toast("削除しました"); go(S.prevTab);
+  } catch (e) { console.error(e); toast("削除できませんでした"); }
+}
+
+/* ---------- ランダムでまとめて解くモード ---------- */
+function quizPool(o) {
+  return S.questions.filter(q => {
+    const st = status(q);
+    if (o.genre && q.genre !== o.genre) return false;
+    if (o.target === "todo" && st !== "todo") return false;
+    if (o.target === "ng" && st !== "ng") return false;
+    if (!o.mine && st === "mine") return false;
+    return true;
+  });
+}
+function startQuiz(o) { startQuizIds(quizPool(o).map(q => q.id), o.count); }
+function startQuizIds(ids, count = "all") {
+  const pool = [...ids];
+  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  const queue = count === "all" ? pool : pool.slice(0, Number(count));
+  if (!queue.length) return toast("条件に合う問題がありません");
+  S.quiz = { queue, idx: 0, picked: null, phase: "q", busy: false, results: [], key: null, kind: null, correct: null };
+  S.prevTab = S.tab === "quiz" || S.tab === "quizSetup" ? S.prevTab : S.tab;
+  S.tab = "quiz"; render(true); window.scrollTo(0, 0);
+}
+function viewQuizSetup() {
+  S.quizOpt ??= { target:"all", genre:"", count:"all", mine:false };
+  const o = S.quizOpt, set = (k, v) => { o[k] = v; render(); };
+  const n = quizPool(o).length;
+  return [h("button", { class:"back", onclick: () => go("list") }, "‹ 戻る"),
+    h("section", { class:"card" }, h("h2", {}, "🎲 ランダムでまとめて解く"),
+      h("p", { class:"muted", style:"margin-top:0" }, "過去の問題をランダムな順番で、続けて解けます。"),
+      h("div", { class:"filters" },
+        sel("対象", o.target, [["all", "すべての問題"], ["todo", "未回答の問題だけ"], ["ng", "間違えたことがある問題だけ"]], v => set("target", v)),
+        sel("ジャンル", o.genre, [["", "すべて"], ...GENRES.map(g => [g, g])], v => set("genre", v)),
+        sel("問題数", o.count, [["all", `全部（${n}問）`], ["10", "10問"], ["20", "20問"], ["30", "30問"]], v => set("count", v)),
+        sel("自分の出題", o.mine ? "1" : "", [["", "含めない"], ["1", "含める（練習）"]], v => set("mine", !!v))),
+      h("ul", { class:"rnotes", style:"margin:10px 0" },
+        h("li", {}, "未回答の問題は、ここで答えると本回答になります（点数・正答率に反映）。"),
+        h("li", {}, "回答済みの問題は解き直しとして記録されます（間違えた問題を初めて正解すると+点）。"),
+        h("li", {}, "自分の出題は練習のみで、記録されません。")),
+      h("button", { class:"btn primary", disabled: !n, onclick: () => startQuiz(o) }, n ? `スタート（${o.count === "all" ? n : Math.min(n, Number(o.count))}問）` : "条件に合う問題がありません"))];
+}
+async function quizAnswer() {
+  const z = S.quiz, q = S.qById[z.queue[z.idx]];
+  if (!q || z.picked == null || z.busy) return;
+  z.busy = true; render();
+  const st = status(q);
+  let correct = null, kind;
+  if (st === "todo") { kind = "first"; correct = await postAnswer(q, z.picked); }
+  let key = null;
+  try { const k = await getDoc(doc(db, "keys", q.id)); key = k.exists() ? k.data() : null; } catch (e) { console.error(e); }
+  if (st !== "todo") {
+    kind = st === "mine" ? "mine" : "retry";
+    if (key) { correct = key.answer === z.picked; if (kind === "retry") saveTry(q, correct); }
+  }
+  if (S.quiz !== z) return;
+  Object.assign(z, { busy:false, phase:"r", key, kind, correct });
+  z.results.push({ id: q.id, correct, kind });
+  render();
+}
+function quizNext() {
+  const z = S.quiz; z.idx++; z.picked = null; z.phase = "q"; z.key = null; z.correct = null;
+  render(true); window.scrollTo(0, 0);
+}
+function viewQuiz() {
+  const z = S.quiz;
+  if (!z) return viewQuizSetup();
+  const exit = h("button", { class:"back", onclick: () => { if (z.idx >= z.queue.length || confirm("途中でやめますか？（ここまでの回答は保存されています）")) { S.quiz = null; go("list"); } } }, "‹ やめる");
+  if (z.idx >= z.queue.length) {
+    const ok = z.results.filter(r => r.correct).length, wrong = z.results.filter(r => r.correct === false);
+    return [h("section", { class:"card", style:"text-align:center" },
+      h("div", { style:"font-size:40px" }, ok === z.results.length ? "🏆" : "🎉"),
+      h("h2", {}, "おつかれさまでした！"),
+      h("div", { style:"font-size:28px;font-weight:800" }, `${z.results.length}問中 ${ok}問正解`),
+      h("div", { class:"muted" }, `正答率 ${z.results.length ? Math.round(ok / z.results.length * 100) : 0}%`),
+      wrong.length ? h("div", { style:"text-align:left;margin-top:12px" }, h("label", { class:"f" }, "間違えた問題（タップで見直し）"),
+        wrong.map(r => S.qById[r.id] ? qCard(S.qById[r.id]) : null)) : null,
+      h("div", { style:"height:10px" }),
+      h("button", { class:"btn primary", onclick: () => { S.quiz = null; S.tab = "quiz"; render(true); } }, "もう一度（条件を選ぶ）"),
+      h("button", { class:"btn", style:"margin-top:8px", onclick: () => { S.quiz = null; go("list"); } }, "一覧に戻る"))];
+  }
+  const q = S.qById[z.queue[z.idx]];
+  if (!q) { quizNext(); return h("p", { class:"muted" }, "読み込み中…"); }
+  const res = z.phase === "r", key = z.key;
+  const choices = q.choices.map((c, i) => {
+    let cls = "choice";
+    if (res) { if (key && i === key.answer) cls += " correct"; else if (i === z.picked) cls += " wrong"; }
+    else if (z.picked === i) cls += " picked";
+    return h("button", { class:cls, disabled: res || z.busy, onclick: () => { z.picked = i; render(); } },
+      h("span", { class:"lbl" }, "ABCD"[i]), h("span", { class:"ctext" }, rich(c)));
+  });
+  const kindLabel = { first:"本回答", retry:"解き直し", mine:"自分の出題（練習）" }[z.kind] || "";
+  const bottom = !res
+    ? h("button", { class:"btn primary", disabled: z.picked == null || z.busy, onclick: quizAnswer }, z.busy ? "判定中…" : "回答する")
+    : h("div", {},
+        h("div", { class:"result " + (z.correct ? "ok" : "ng") }, z.correct == null ? "保存できませんでした" : z.correct ? "⭕ 正解！" : "❌ 不正解",
+          h("span", { class:"muted", style:"font-size:12px;margin-left:8px;font-weight:400" }, kindLabel)),
+        key && (key.explanation || key.image) ? [h("label", { class:"f" }, "解説"),
+          key.explanation ? h("div", { class:"expl" }, rich(key.explanation)) : null,
+          key.image ? h("img", { class:"qimg", src: key.image, onclick: () => zoomImage(key.image) }) : null] : null,
+        h("div", { style:"height:10px" }),
+        h("button", { class:"btn primary", onclick: quizNext }, z.idx + 1 < z.queue.length ? "次の問題へ" : "結果を見る"));
+  return [h("div", { class:"row", style:"justify-content:space-between" }, exit,
+      h("span", { class:"muted", style:"font-size:13px" }, `${z.idx + 1} / ${z.queue.length}問　正解 ${z.results.filter(r => r.correct).length}`)),
+    h("div", { class:"qprog" }, h("span", { style:`width:${z.idx / z.queue.length * 100}%` })),
+    h("section", { class:"card" },
+      h("div", { class:"meta" }, h("span", { class:"chip" }, q.genre), h("span", {}, fmtDate(q.date)), h("span", {}, "出題：" + nameOf(q.authorUid, q.authorName))),
+      h("div", { class:"qtext" }, rich(q.text)),
+      q.hasImage ? qImageEl(q) : null,
+      h("div", { style:"margin:2px 0 4px" }, ratePill(q, true)),
+      choices, bottom)];
+}
+
+/* 一覧（絞り込み） */
+function sel(label, value, options, onchange) {
+  return h("label", {}, label,
+    h("select", { onchange: e => onchange(e.target.value) },
+      options.map(([v, t]) => h("option", { value:v, selected: String(v) === String(value) }, t))));
+}
+
+function viewList() {
+  const f = S.filters, set = (k, v) => { f[k] = v; render(); };
+  const pct = [0,10,20,30,40,50,60,70,80,90,100].map(n => [n, n + "%"]);
+  let qs = S.questions.filter(q => {
+    const st = status(q), r = rate(q);
+    if (f.genre && q.genre !== f.genre) return false;
+    if (f.author && q.authorUid !== f.author) return false;
+    if (f.fav === "mine" && !isFav(q.id)) return false;
+    if (f.fav === "any" && !favsOf(q.id).size) return false;
+    if (f.status === "todo" && st !== "todo") return false;
+    if (f.status === "done" && !(st === "ok" || st === "ng")) return false;
+    if (f.status === "ng" && st !== "ng") return false;
+    if (f.status === "ok" && st !== "ok") return false;
+    if (f.status === "mine" && st !== "mine") return false;
+    if (+f.min > 0 || +f.max < 100) { if (r == null || r < +f.min || r > +f.max) return false; }
+    if (+f.myMin > 0 || +f.myMax < 100) {
+      const m = myRate(q.id);
+      if (m == null || m < +f.myMin || m > +f.myMax) return false;
+    }
+    return true;
+  });
+  if (f.sort === "mylow" || f.sort === "myhigh") {
+    const dir = f.sort === "mylow" ? 1 : -1;
+    qs = [...qs].sort((a, b) => {
+      const ma = myRate(a.id), mb = myRate(b.id);
+      if (ma == null) return 1; if (mb == null) return -1;
+      return (ma - mb) * dir;
+    });
+  } else if (f.sort === "fav") {
+    qs = [...qs].sort((a, b) => favsOf(b.id).size - favsOf(a.id).size);
+  } else if (f.sort !== "new") {
+    const dir = f.sort === "low" ? 1 : -1;
+    qs = [...qs].sort((a, b) => {
+      const ra = rate(a), rb = rate(b);
+      if (ra == null) return 1; if (rb == null) return -1;
+      return (ra - rb) * dir;
+    });
+  }
+  const genres = [...new Set([...GENRES, ...S.questions.map(q => q.genre)])];
+  return [
+    h("button", { class:"btn primary", style:"margin-bottom:12px", onclick: () => { S.quiz = null; S.prevTab = "list"; S.tab = "quiz"; render(true); } }, "🎲 ランダムでまとめて解く"),
+    h("section", { class:"card" },
+      h("div", { class:"filters" },
+        sel("ジャンル", f.genre, [["", "すべて"], ...genres.map(g => [g, g])], v => set("genre", v)),
+        sel("出題者", f.author, [["", "全員"], ...Object.values(S.users).map(u => [u.id, u.name])], v => set("author", v)),
+        sel("状態", f.status, [["", "すべて"], ["todo", "未回答"], ["done", "回答済み"], ["ok", "全部正解の問題"], ["ng", "間違えたことがある問題"], ["mine", "自分の出題"]], v => set("status", v)),
+        sel("並び順", f.sort, [["new", "新しい順"], ["low", "正答率が低い順"], ["high", "正答率が高い順"], ["fav", "お気に入りが多い順"], ["mylow", "自分の正答率が低い順"], ["myhigh", "自分の正答率が高い順"]], v => set("sort", v)),
+        sel("お気に入り", f.fav, [["", "すべて"], ["mine", "★ 自分のお気に入り"], ["any", "誰かのお気に入り"]], v => set("fav", v)),
+        h("span", {}),
+        sel("みんなの正答率（下限）", f.min, pct, v => set("min", v)),
+        sel("みんなの正答率（上限）", f.max, pct, v => set("max", v)),
+        sel("自分の正答率（下限）", f.myMin, pct, v => set("myMin", v)),
+        sel("自分の正答率（上限）", f.myMax, pct, v => set("myMax", v))),
+      (+f.myMin > 0 || +f.myMax < 100) ? h("p", { class:"muted", style:"margin:6px 0 0;font-size:12px" },
+        "自分の正答率＝その問題を解いた回数のうち正解した割合（解き直しを含む）。未回答・自分の出題は除外されます。") : null,
+      h("div", { class:"row", style:"justify-content:space-between;margin-top:10px" },
+        h("span", { class:"muted" }, `${qs.length} 問`),
+        h("button", { class:"btn small", onclick: () => { S.filters = { ...DEFAULT_FILTERS }; render(); } }, "条件をリセット")),
+      h("div", { class:"row", style:"margin-top:8px" },
+        h("button", { class:"btn", disabled: !qs.some(q => status(q) !== "mine"),
+          onclick: () => { S.prevTab = "list"; startQuizIds(qs.filter(q => status(q) !== "mine").map(q => q.id), S.listQuizCount || "all"); } },
+          `🎲 この条件でランダムに解く`),
+        h("select", { style:"width:auto", onchange: e => { S.listQuizCount = e.target.value; } },
+          [["all", "全部"], ["10", "10問"], ["20", "20問"], ["30", "30問"]].map(([v, t]) => h("option", { value:v, selected: (S.listQuizCount || "all") === v }, t))))),
+    qs.length ? qs.map(qCard) : h("p", { class:"muted" }, "条件に合う問題はありません")
+  ];
+}
+
+/* メンバー管理（管理者のみ） */
+function fmtDateTime(ms) {
+  if (!ms) return "—";
+  const d = new Date(ms + 9 * 3600e3);
+  return `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
+}
+function membersCard() {
+  const list = Object.values(S.users).sort((a, b) => (b.lastSeen?.toMillis?.() || 0) - (a.lastSeen?.toMillis?.() || 0));
+  const rename = async u => {
+    const v = prompt(`${u.name} さんの表示名`, u.name); if (v == null) return;
+    const name = v.trim().slice(0, 30); if (!name) return;
+    try { await updateDoc(doc(db, "users", u.id), { name }); toast("名前を変更しました"); } catch (e) { console.error(e); toast("変更できませんでした"); }
+  };
+  const toggle = async u => {
+    if (!confirm(u.disabled ? `${u.name} さんの利用を再開しますか？` : `${u.name} さんの利用を停止しますか？（データは残ります）`)) return;
+    try { await updateDoc(doc(db, "users", u.id), { disabled: !u.disabled }); toast(u.disabled ? "再開しました" : "停止しました"); }
+    catch (e) { console.error(e); toast("変更できませんでした"); }
+  };
+  return h("section", { class:"card" },
+    h("details", { class:"rules", open: !!S.membersOpen, ontoggle: e => { S.membersOpen = e.target.open; } },
+      h("summary", {}, `👥 メンバー管理（管理者のみ・${list.length}人）`),
+      h("div", { class:"mlist" }, list.map(u => {
+        const e = expOf(u.id);
+        return h("div", { class: "mrow" + (u.disabled ? " off" : "") },
+          h("div", { class:"mmain" },
+            h("b", {}, u.name, u.disabled ? h("span", { class:"badge ng", style:"margin-left:6px" }, "停止中") : null),
+            h("div", { class:"muted", style:"font-size:11px;word-break:break-all" }, u.email || "（メール未登録）"),
+            h("div", { class:"muted", style:"font-size:11px" },
+              `参加 ${fmtDateTime(u.joined?.toMillis?.())}　最終アクセス ${fmtDateTime(u.lastSeen?.toMillis?.())}　回答${e.answered}・出題${e.posts}`)),
+          h("div", { class:"mbtns" },
+            h("button", { class:"btn small", onclick: () => rename(u) }, "名前"),
+            h("button", { class:"btn small", onclick: () => toggle(u) }, u.disabled ? "再開" : "停止")));
+      })),
+      h("p", { class:"muted", style:"font-size:11px;margin:8px 0 0" },
+        "Googleアカウントでログインした人は、名前を登録するとすぐ参加できます。知らない人が入っていたら「停止」してください（停止した人はアプリに入れなくなり、ボスのHPの人数からも外れます）。")));
+}
+
+/* 点数の設定（管理者のみ） */
+const isAdmin = () => DEMO || ADMIN_EMAILS.includes(S.user?.email);
+function settingsCard() {
+  S.cfgDraft ??= JSON.parse(JSON.stringify({ ...CFG, bossHp: CFG.bossHp || BOSSES.map((m, i) => Math.round(baseHp(i + 1))) }));
+  const dr = S.cfgDraft;
+  const num = (obj, k, max = 50) => h("input", { type:"number", min:"0", max: String(max), step:"1", inputmode:"numeric", value: String(obj[k]),
+    oninput: e => { obj[k] = e.target.value; } });
+  const row = (label, input) => h("label", {}, h("span", {}, label), input);
+  const save = async () => {
+    const int = (v, lo, hi) => { const n = Number(v); return Number.isInteger(n) && n >= lo && n <= hi ? n : null; };
+    const data = { dmg:{}, exp:{}, postCap: int(dr.postCap, 1, 50), bossHp: [] };
+    for (const k of ["post","fresh","ok","retry"]) { data.dmg[k] = int(dr.dmg[k], 0, 50); if (data.dmg[k] == null) return toast("ダメージは0〜50の整数で入力してください"); }
+    for (const k of ["post","fresh","ok","retry","fav"]) { data.exp[k] = int(dr.exp[k], 0, 50); if (data.exp[k] == null) return toast("EXPは0〜50の整数で入力してください"); }
+    if (data.postCap == null) return toast("出題の上限は1〜50で入力してください");
+    for (let i = 0; i < BOSSES.length; i++) { const v = int(dr.bossHp[i], 5, 9999); if (v == null) return toast(`${i + 1}日目のボスのHPは5〜9999で入力してください`); data.bossHp.push(v); }
+    try { await setDoc(doc(db, "config", "points"), data); S.cfgDraft = null; toast("設定を保存しました（全員に反映）"); }
+    catch (e) { console.error(e); toast("保存できませんでした（管理者のみ変更できます）"); }
+  };
+  const reset = () => { S.cfgDraft = { ...JSON.parse(JSON.stringify(DEFAULT_CFG)), bossHp: BOSSES.map(m => m.hp) }; render(); };
+  return h("section", { class:"card" },
+    h("details", { class:"rules", open: !!S.settingsOpen, ontoggle: e => { S.settingsOpen = e.target.open; } },
+      h("summary", {}, "⚙️ ゲームの設定（管理者のみ）"),
+      h("div", { class:"sethead" }, "⚔️ ボスへのダメージ"),
+      h("div", { class:"setgrid" },
+        row("✏️ 出題する", num(dr.dmg, "post")),
+        row("⭕ 今日・昨日の問題に正解", num(dr.dmg, "fresh")),
+        row("⭕ それより前の問題に正解", num(dr.dmg, "ok")),
+        row("🔁 解き直して初めて正解", num(dr.dmg, "retry"))),
+      h("div", { class:"sethead" }, "✨ 自分のEXP"),
+      h("div", { class:"setgrid" },
+        row("✏️ 出題する", num(dr.exp, "post")),
+        row("⭐ お気に入りされる", num(dr.exp, "fav")),
+        row("⭕ 今日・昨日の問題に正解", num(dr.exp, "fresh")),
+        row("⭕ それより前の問題に正解", num(dr.exp, "ok")),
+        row("🔁 解き直して初めて正解", num(dr.exp, "retry"))),
+      h("div", { class:"sethead" }, "📅 出題の点数が入る上限"),
+      h("div", { class:"setgrid" }, row("1日あたり（問）", num(dr, "postCap"))),
+      h("div", { class:"sethead" }, `👾 ボスのHP（${BASE_MEMBERS}人用。人数が増えると自動で比例して増えます）`),
+      h("div", { class:"setgrid" }, BOSSES.map((m, i) => row(`${fmtDate(dateOfDay(i + 1))} ${m.name}${m.rank === "last" ? "（ラスボス）" : m.rank ? "（中ボス）" : ""}`,
+        num(dr.bossHp, i, 9999)))),
+      h("p", { class:"muted", style:"font-size:11px;margin:8px 0" },
+        "保存すると全員の画面にすぐ反映されます。これまでの出題・回答も新しい点数で計算し直されます。目標レベルのペースはEXPの点数に合わせて自動で変わります。"),
+      h("div", { class:"row" },
+        h("button", { class:"btn primary", onclick: save }, "保存する"),
+        h("button", { class:"btn small", onclick: reset }, "初期値に戻す"))),
+    passcodeBox(),
+    rulesCheckBox());
+}
+
+/* 合言葉（管理者のみ。合言葉はデータベースの非公開の場所に保存され、管理者以外は読めない） */
+function passcodeBox() {
+  const load = async () => {
+    try { const sn = await getDoc(doc(db, "secrets", "invite")); S.passcode = sn.exists() ? sn.data().code : ""; }
+    catch (e) { console.error(e); S.passcode = "（読み込めませんでした）"; }
+    render();
+  };
+  if (S.passcodeOpen && S.passcode === undefined) { S.passcode = null; load(); }
+  const input = h("input", { type:"text", maxlength:"32", placeholder:"新しい合言葉", autocapitalize:"characters" });
+  const save = async () => {
+    const code = input.value.trim().toUpperCase();
+    if (code.length < 4) return toast("合言葉は4文字以上にしてください");
+    try { await setDoc(doc(db, "secrets", "invite"), { code }); S.passcode = code; toast("合言葉を保存しました"); render(); }
+    catch (e) { console.error(e); toast("保存できませんでした"); }
+  };
+  return h("details", { class:"rules", open: !!S.passcodeOpen, ontoggle: e => { if (S.passcodeOpen !== e.target.open) { S.passcodeOpen = e.target.open; if (e.target.open) render(); } } },
+    h("summary", {}, "🔑 合言葉（管理者のみ）"),
+    h("p", { style:"font-size:13px;margin:8px 0" }, "現在の合言葉：",
+      h("b", {}, S.passcode == null ? "読み込み中…" : S.passcode === "" ? "未設定（このままでは誰も新しく登録できません）" : S.passcode)),
+    h("div", { class:"row" }, input, h("button", { class:"btn small", onclick: save }, "変更")),
+    h("p", { class:"muted", style:"font-size:11px;margin:6px 0 0" }, "新しく参加する人は、名前の登録時にこの合言葉が必要です。登録済みのメンバーには影響しません。大文字・小文字は区別しません。"));
+}
+
+/* ルール診断（管理者のみ）：本物のデータベースに「やってはいけない操作」を試し、きちんと拒否されるか確認する。
+   拒否されるはずの操作だけを試すので、データは変わらない */
+function rulesCheckBox() {
+  const run = async () => {
+    if (DEMO) { S.diag = [["デモモードではルールが動かないため診断できません", null]]; return render(); }
+    S.diag = [["診断中…", null]]; render();
+    const me = uid(), other = Object.keys(S.users).find(u => u !== me) || "someoneElse";
+    const t = todayJST();
+    const othersQ = S.questions.find(q => q.authorUid !== me && !S.myAnswers[q.id]);
+    const anyQ = S.questions[0];
+    const deny = async (label, fn) => {
+      try { await fn(); return [label, false]; }               // 通ってしまった ＝ 問題あり
+      catch (e) { return [label, e.code === "permission-denied"]; }
+    };
+    const allow = async (label, fn) => { try { await fn(); return [label, true]; } catch (e) { return [label + "（" + e.code + "）", false]; } };
+    const res = [];
+    res.push(await allow("点数の設定を読める", () => getDoc(doc(db, "config", "points"))));
+    res.push(await allow("自分のメンバー情報を読める", () => getDoc(doc(db, "users", me))));
+    res.push(await deny("自分の回答数を勝手に増やせない", () => updateDoc(doc(db, "users", me), { answered: increment(5) })));
+    res.push(await deny("自分のメールアドレスを書き換えられない", () => updateDoc(doc(db, "users", me), { email: "fake@example.com" })));
+    res.push(await deny("正解（keys）なしで出題できない", () => setDoc(doc(db, "questions", t + "_" + me + "_1"),
+      { date:t, authorUid:me, authorName:"x", genre:"x", text:"x", choices:["a","b","c","d"], createdAt: serverTimestamp(), answerCount:0, correctCount:0, freshCount:0, hasImage:false })));
+    res.push(await deny("他人として出題できない", () => setDoc(doc(db, "questions", t + "_" + other + "_1"),
+      { date:t, authorUid:other, authorName:"x", genre:"x", text:"x", choices:["a","b","c","d"], createdAt: serverTimestamp(), answerCount:0, correctCount:0, freshCount:0, hasImage:false })));
+    res.push(await deny("範囲外の点数を設定できない", () => setDoc(doc(db, "config", "points"), { dmg: { ...CFG.dmg, post: 999 }, exp: CFG.exp, postCap: CFG.postCap })));
+    res.push(await deny("他人になりすまして回答できない", () => setDoc(doc(db, "answers", (anyQ?.id || "test") + "_" + other),
+      { qid: anyQ?.id || "test", uid: other, name:"x", choice:0, correct:true, at: serverTimestamp() })));
+    res.push(await deny("他人のお気に入りを作れない", () => setDoc(doc(db, "favs", (anyQ?.id || "test") + "_" + other), { qid: anyQ?.id || "test", uid: other })));
+    if (anyQ) res.push(await deny("回答せずに回答数だけ増やせない", () => updateDoc(doc(db, "questions", anyQ.id), { answerCount: increment(1) })));
+    if (othersQ) res.push(await deny("未回答の問題の正解は見られない", () => getDoc(doc(db, "keys", othersQ.id))));
+    else res.push(["未回答の問題の正解は見られない（他の人の未回答の問題がないため未確認）", null]);
+    S.diag = res; render();
+  };
+  const ok = (S.diag || []).filter(([, v]) => v === true).length, ng = (S.diag || []).filter(([, v]) => v === false).length;
+  return h("details", { class:"rules", open: !!S.diagOpen, ontoggle: e => { S.diagOpen = e.target.open; } },
+    h("summary", {}, "🔍 ルール診断（管理者のみ）"),
+    h("p", { class:"muted", style:"font-size:11px;margin:6px 0" },
+      "公開後に、データベースのルールが正しく働いているかを本番環境で確認します。拒否されるはずの操作だけを試すので、データは変わりません。"),
+    h("button", { class:"btn", onclick: run }, "診断する"),
+    S.diag ? h("ul", { class:"diag" }, S.diag.map(([label, v]) =>
+      h("li", { class: v === true ? "ok" : v === false ? "ng" : "" }, (v === true ? "✅ " : v === false ? "❌ " : "・") + label))) : null,
+    S.diag && (ok || ng) ? h("p", { style:"font-size:13px;font-weight:700;margin:6px 0 0", class: ng ? "" : "" },
+      ng ? `⚠️ ${ng}件の問題があります。この画面のスクショをClaudeに送ってください` : `🎉 ${ok}件すべてOKです`) : null);
+}
+
+/* ジャンル別の出題数 */
+function genreStats() {
+  const total = S.questions.length;
+  const examTotal = Object.values(EXAM_COUNTS).reduce((a, b) => a + b, 0);
+  const genres = [...new Set([...GENRES, ...S.questions.map(q => q.genre)])];
+  return genres.map(g => {
+    const n = S.questions.filter(q => q.genre === g).length;
+    const exam = EXAM_COUNTS[g] || 0;
+    const ideal = exam ? total * exam / examTotal : null;          // 本番の比率どおりなら何問か
+    const short = exam > 0 && total >= 10 && n < ideal * 0.7;       // 比率より3割以上少ない
+    return { g, n, exam, ideal, short };
+  });
+}
+function genreCard() {
+  const rows = genreStats(), max = Math.max(1, ...rows.map(r => r.n));
+  const shorts = rows.filter(r => r.short).map(r => r.g);
+  return h("section", { class:"card" }, h("h2", {}, `ジャンル別の出題数（全${S.questions.length}問）`),
+    h("div", { class:"glist" }, rows.map(r => h("button", { class:"grow" + (r.short ? " short" : ""),
+        onclick: () => { S.filters = { ...DEFAULT_FILTERS, genre: r.g }; go("list"); } },
+      h("div", { class:"gtop" }, h("span", { class:"gname" }, r.g),
+        h("span", { class:"gnum" }, `${r.n}問`, r.exam ? h("small", {}, `（本番${r.exam}問）`) : null)),
+      h("div", { class:"gbar" }, h("span", { style:`width:${r.n / max * 100}%` }))))),
+    h("p", { class:"muted", style:"font-size:12px;margin:8px 0 0" },
+      shorts.length ? `⚠️ 本番の出題数に比べて少ないジャンル：${shorts.join("、")}` : "本番の出題数のバランスに対して、大きな偏りはありません。",
+      h("br"), "タップすると、そのジャンルの問題一覧を開きます。"));
+}
+
+/* 自分のジャンル別正答率 */
+function myGenreCard(byG) {
+  const genres = [...new Set([...GENRES, ...Object.keys(byG)])];
+  const rows = genres.map(g => { const v = byG[g]; return { g, v, r: v && v.n ? v.c / v.n : null }; });
+  const answered = rows.filter(x => x.r != null);
+  const weak = answered.length >= 2 ? [...answered].sort((a, b) => a.r - b.r)[0] : null;
+  const color = r => r >= .8 ? "hi" : r >= .5 ? "mid" : "lo";
+  return h("section", { class:"card" }, h("h2", {}, "あなたのジャンル別正答率"),
+    answered.length ? null : h("p", { class:"muted" }, "まだ回答がありません。問題を解くとここに表示されます。"),
+    h("div", { class:"glist" }, rows.map(({ g, v, r }) => h("button", { class:"grow",
+        onclick: () => { S.filters = { ...DEFAULT_FILTERS, genre: g }; go("list"); } },
+      h("div", { class:"gtop" }, h("span", { class:"gname" }, g),
+        h("span", { class:"gnum" }, r == null ? h("small", {}, "未回答") : `${Math.round(r * 100)}%`,
+          v ? h("small", {}, `（${v.c}/${v.n}回・初回${v.first}/${v.qs}問${v.wrongQ ? `・⚠️${v.wrongQ}` : ""}）`) : null)),
+      h("div", { class:"gbar" }, h("span", { class: r == null ? "" : color(r), style:`width:${r == null ? 0 : Math.max(3, r * 100)}%` }))))),
+    h("p", { class:"muted", style:"font-size:12px;margin:8px 0 0" },
+      weak ? `💪 いちばん伸ばしどころ：${weak.g}（${Math.round(weak.r * 100)}%）。一覧タブでこのジャンルに絞って「ランダムに解く」がおすすめです。` : "",
+      weak ? h("br") : null,
+      "正答率は解き直しを含めた回数で計算しています（初回＝本回答で正解した問題数、⚠️＝間違えたことがある問題数）。タップでそのジャンルの問題一覧を開きます。"));
+}
+
+/* 成績 */
+function viewStats() {
+  const pctOf = (c, n) => n ? Math.round(c / n * 100) + "%" : "—";
+  const party = activeUsers().map(u => { const e = expOf(u.id); return { u, e, lv: levelOf(e.total) }; })
+    .sort((a, b) => b.e.total - a.e.total);
+  const myE = expOf(uid()), myLv = levelOf(myE.total);
+
+  // 自分の記録（初回＋解き直し）
+  const recs = Object.values(S.myAnswers).filter(a => S.qById[a.qid]).map(a => ({ a, q: S.qById[a.qid], r: rec(a.qid) }));
+  const byG = {};
+  for (const { q, r } of recs) {
+    const g = byG[q.genre] ??= { qs:0, wrongQ:0, n:0, c:0, first:0 };
+    g.qs++; if (r.everWrong) g.wrongQ++; g.n += r.n; g.c += r.c; if (r.first) g.first++;
+  }
+
+  const me = S.users[uid()] || {};
+  const nameInput = h("input", { type:"text", value: me.name || "", maxlength:"30" });
+  const saveName = async () => {
+    const v = nameInput.value.trim(); if (!v) return toast("名前を入力してください");
+    try { await updateDoc(doc(db, "users", uid()), { name: v }); toast("保存しました"); }
+    catch (e) { console.error(e); toast("保存できませんでした"); }
+  };
+
+  // 解いた問題の一覧（新しい順）
+  const hist = [...recs].sort((x, y) => (y.a.at?.toMillis?.() ?? 0) - (x.a.at?.toMillis?.() ?? 0));
+  const solved = hist.length;
+  const perfectN = hist.filter(x => !x.r.everWrong).length, wrongN = solved - perfectN;
+  const totalN = hist.reduce((s, x) => s + x.r.n, 0), totalC = hist.reduce((s, x) => s + x.r.c, 0);
+  const firstC = hist.filter(x => x.r.first).length;
+  const hf = S.histFilter || "all";
+  const shown = hist.filter(x => hf === "all" || (hf === "ok") === !x.r.everWrong);
+  const seg = (id, label) => h("button", { class: "seg" + (hf === id ? " on" : ""), onclick: () => { S.histFilter = id; render(); } }, label);
+
+  return [
+    h("section", { class:"card" }, h("h2", {}, "あなたのレベル"),
+      h("div", { class:"lvrow" },
+        h("div", { class:"avatar" }, heroEl(myLv.L, 76), h("span", { class:"lvtag" }, "Lv" + myLv.L)),
+        h("div", { style:"flex:1;min-width:0" },
+          h("div", {}, h("b", {}, titleOf(myLv.L)), h("span", { class:"muted", style:"font-size:13px" }, `　🔥 ${streakOf()}日連続`)),
+          h("div", { class:"expbar" }, h("span", { style:`width:${myLv.cur / myLv.next * 100}%` })),
+          h("div", { class:"muted", style:"font-size:12px" }, `EXP ${myE.total}（次のレベルまで あと${myLv.next - myLv.cur}）`))),
+      (() => { const t = todayJST(), n = campaignDay(t); if (n < 1 || n > BOSSES.length) return null;
+        const goal = paceLv(t), diff = myLv.L - goal;
+        return h("p", { class: "pace " + (diff >= 0 ? "ok" : "ng") },
+          diff >= 0 ? `🏃 ペース順調！今日の目標Lv${goal}をクリア（12/17にLv${MAX_LV}「${titleOf(MAX_LV)}」が目標）`
+                    : `⏳ 今日の目標はLv${goal}（あと${needFor(goal) - myE.total}EXP）。毎日「${TARGET_POSTS}問出題＋今日・昨日の問題を解く」で12/17にLv${MAX_LV}！`); })(),
+      h("p", { class:"muted", style:"font-size:12px;margin:8px 0 0" },
+        `内訳：出題 ${myE.parts.posts}／お気に入りされた ${myE.parts.favs}／正解 ${myE.parts.answers}／解き直し ${myE.parts.retry}`),
+      rulesBox("✨ EXPのもらい方")),
+
+    h("section", { class:"card" }, h("h2", {}, "装備コレクション"),
+      h("div", { class:"gear" }, GEAR.map(([lv, title, item], i) => {
+        const got = myLv.L >= lv, cur = tierOf(myLv.L) === i + 1;
+        return h("div", { class: "gitem" + (got ? "" : " locked") + (cur ? " cur" : "") },
+          heroEl(lv, 44), h("b", {}, got ? title : "？？？"), h("small", {}, got ? item : `Lv${lv}で解放`));
+      })),
+      (() => { const nx = GEAR.find(([lv]) => lv > myLv.L);
+        return h("p", { class:"muted", style:"font-size:12px;margin:8px 0 0" },
+          nx ? `次の解放：Lv${nx[0]}で「${nx[2]}」（あと${needFor(nx[0]) - myE.total}EXP）` : "すべての装備を解放しました！"); })()),
+
+    h("section", { class:"card" }, h("h2", {}, "あなたの成績"),
+      h("div", { class:"tiles" },
+        h("div", { class:"tile" }, h("div", { class:"num" }, solved), h("div", { class:"cap" }, "解いた問題")),
+        h("div", { class:"tile ok" }, h("div", { class:"num" }, perfectN), h("div", { class:"cap" }, "全部正解")),
+        h("div", { class:"tile ng" }, h("div", { class:"num" }, wrongN), h("div", { class:"cap" }, "間違えあり")),
+        h("div", { class:"tile" }, h("div", { class:"num" }, pctOf(totalC, totalN)), h("div", { class:"cap" }, "正答率"))),
+      totalN ? h("div", { class:"bar" }, h("span", { style:`width:${totalC / totalN * 100}%` })) : null,
+      solved ? h("p", { class:"muted", style:"margin:8px 0 0" },
+        `解き直しを含めて ${totalN}回中${totalC}回正解（初回だけなら ${solved}問中${firstC}問正解・${pctOf(firstC, solved)}）`) : null),
+
+    myGenreCard(byG),
+
+    h("section", { class:"card" }, h("h2", {}, "解いた問題の結果"),
+      h("div", { class:"segs" }, seg("all", `すべて ${solved}`), seg("ok", `⭕ 全部正解 ${perfectN}`), seg("ng", `⚠️ 間違えあり ${wrongN}`)),
+      shown.length ? shown.map(({ a, q, r }) =>
+        h("button", { class:"hist " + (r.everWrong ? "ng" : "ok"), onclick: () => openQuestion(q.id) },
+          h("span", { class:"mark" }, r.everWrong ? "⚠️" : "⭕"),
+          h("span", { class:"body" },
+            h("span", { class:"meta" }, h("span", { class:"chip" }, q.genre), fmtDate(q.date), " 出題：" + nameOf(q.authorUid, q.authorName)),
+            h("span", { class:"t" }, plain(q.text)),
+            h("span", { class:"rec" }, `${marks(r)}　${r.n}回中${r.c}回正解（${Math.round(r.c / r.n * 100)}%）`),
+            h("span", {}, ratePill(q))))
+      ) : h("p", { class:"muted" }, solved ? "該当する問題はありません" : "まだ回答がありません"),
+      solved ? h("p", { class:"muted", style:"margin-bottom:0" }, `問題を開いて「もう一度解く」と結果が記録に追加されます（何回でもOK）。間違えた問題を解き直して初めて正解すると+${DMG.retry1}点。一度でも間違えた問題は ⚠️ のままです。`) : null),
+
+    h("section", { class:"card" }, h("h2", {}, "パーティー"),
+      h("table", {},
+        h("tr", {}, h("th", {}, "名前"), h("th", {}, "Lv"), h("th", {}, "解いた"), h("th", {}, "出題"), h("th", {}, "★")),
+        party.map(({ u, e, lv }) => h("tr", {},
+          h("td", {}, h("div", { class:"prow" }, heroEl(lv.L, 30),
+            h("div", {}, h("div", {}, u.name + (u.id === uid() ? "（自分）" : "")), h("div", { class:"muted", style:"font-size:11px" }, titleOf(lv.L))))),
+          h("td", {}, h("b", {}, lv.L)), h("td", {}, e.answered), h("td", {}, e.posts), h("td", {}, e.favRecv))))),
+    isAdmin() ? membersCard() : null,
+    isAdmin() ? settingsCard() : null,
+    h("section", { class:"card" }, h("h2", {}, "表示名"),
+      h("div", { class:"row" }, nameInput, h("button", { class:"btn small", onclick: saveName }, "保存")),
+      h("p", { class:"muted" }, S.user.email),
+      h("button", { class:"btn", onclick: () => signOut(auth) }, "ログアウト"))
+  ];
+}
+
+const VIEWS = { today: viewToday, compose: viewCompose, list: viewList, stats: viewStats, detail: viewDetail, quiz: viewQuiz };
+</script>
+</body>
+</html>

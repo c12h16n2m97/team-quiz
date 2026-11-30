@@ -1,0 +1,240 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ▼ 管理者（点数の設定・メンバー管理ができる人）。index.html の ADMIN_EMAILS と同じにする
+    function admins() {
+      return ['damato.minakoshi.zf@gmail.com'];
+    }
+
+    // Googleアカウントでログイン済み
+    function signedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    // 名前を登録済みで、停止されていない人がメンバー
+    function myUser() { return /databases/$(database)/documents/users/$(request.auth.uid); }
+    function isMember() {
+      return signedIn()
+        && exists(myUser())
+        && get(myUser()).data.get('disabled', false) != true;
+    }
+    function isAdmin() { return isMember() && request.auth.token.email in admins(); }
+    function me() { return request.auth.uid; }
+    function qPath(id) { return /databases/$(database)/documents/questions/$(id); }
+    function kPath(id) { return /databases/$(database)/documents/keys/$(id); }
+    function aPath(id) { return /databases/$(database)/documents/answers/$(id); }
+
+    // 問題（正解はここには入れない）
+    match /questions/{qid} {
+      allow read: if isMember();
+
+      // 出題：IDは「日付_自分のID_番号」。1日に何問でも出題できる
+      allow create: if isMember()
+        && request.resource.data.keys().hasOnly(['date','authorUid','authorName','genre','text','choices','createdAt','answerCount','correctCount','freshCount','hasImage'])
+        && request.resource.data.get('hasImage', false) is bool
+        && (request.resource.data.get('hasImage', false) == false || existsAfter(/databases/$(database)/documents/qimages/$(qid)))
+        && request.resource.data.authorUid == me()
+        && request.resource.data.date is string
+        && request.resource.data.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && qid.matches(request.resource.data.date + '_' + me() + '_[0-9]+')
+        && request.resource.data.authorName is string
+        && request.resource.data.genre is string
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 1000
+        && request.resource.data.choices is list
+        && request.resource.data.choices.size() == 4
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.answerCount == 0
+        && request.resource.data.correctCount == 0
+        && request.resource.data.freshCount == 0
+        && existsAfter(kPath(qid));
+
+      // 回答と同時に回答数・正解数だけを +1（自分の問題は不可・1回だけ）
+      allow update: if isMember()
+        && resource.data.authorUid != me()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answerCount','correctCount','freshCount'])
+        // 「今日・昨日の問題に正解」の数は、正解したときだけ +1 できる
+        && request.resource.data.get('freshCount', 0) - resource.data.get('freshCount', 0)
+             in [0, request.resource.data.correctCount - resource.data.correctCount]
+        && !exists(aPath(qid + '_' + me()))
+        && existsAfter(aPath(qid + '_' + me()))
+        && request.resource.data.answerCount == resource.data.answerCount + 1
+        && request.resource.data.correctCount == resource.data.correctCount
+             + (getAfter(aPath(qid + '_' + me())).data.correct == true ? 1 : 0);
+
+      // 誰も回答していない自分の問題だけ削除できる
+      allow delete: if isMember()
+        && resource.data.authorUid == me()
+        && resource.data.answerCount == 0;
+    }
+
+    // 正解と解説：出題者と、回答し終えた人だけが読める
+    match /keys/{qid} {
+      allow get: if isMember()
+        && (get(qPath(qid)).data.authorUid == me()
+            || exists(aPath(qid + '_' + me())));
+      allow create: if isMember()
+        && !exists(qPath(qid))
+        && getAfter(qPath(qid)).data.authorUid == me()
+        && request.resource.data.keys().hasOnly(['answer','explanation','image'])
+        && (!('image' in request.resource.data)
+            || (request.resource.data.image is string && request.resource.data.image.size() < 1000000))
+        && request.resource.data.answer is int
+        && request.resource.data.answer >= 0
+        && request.resource.data.answer <= 3
+        && request.resource.data.explanation is string
+        && request.resource.data.explanation.size() <= 2000;
+      allow delete: if isMember()
+        && get(qPath(qid)).data.authorUid == me()
+        && get(qPath(qid)).data.answerCount == 0;
+    }
+
+    // 問題の画像（メンバーは読める。出題者が問題と一緒に登録・削除）
+    match /qimages/{qid} {
+      allow read: if isMember();
+      allow create: if isMember()
+        && !exists(qPath(qid))
+        && getAfter(qPath(qid)).data.authorUid == me()
+        && request.resource.data.keys().hasOnly(['data'])
+        && request.resource.data.data is string
+        && request.resource.data.data.size() < 1000000;
+      allow delete: if isMember()
+        && get(qPath(qid)).data.authorUid == me()
+        && get(qPath(qid)).data.answerCount == 0;
+    }
+
+    // 回答：本人・回答済みの人・出題者だけが読める。変更・削除は不可
+    match /answers/{aid} {
+      allow get: if isMember()
+        && (resource.data.uid == me()
+            || exists(aPath(resource.data.qid + '_' + me()))
+            || get(qPath(resource.data.qid)).data.authorUid == me());
+      allow list: if isMember() && resource.data.uid == me();
+      allow create: if isMember()
+        && request.resource.data.keys().hasOnly(['qid','uid','name','choice','correct','at'])
+        && request.resource.data.uid == me()
+        && request.resource.data.qid is string
+        && aid == request.resource.data.qid + '_' + me()
+        && request.resource.data.name is string
+        && request.resource.data.choice is int
+        && request.resource.data.choice >= 0
+        && request.resource.data.choice <= 3
+        && request.resource.data.at == request.time
+        && get(qPath(request.resource.data.qid)).data.authorUid != me()
+        // 正誤はサーバー側で正解と照合
+        && request.resource.data.correct == (get(kPath(request.resource.data.qid)).data.answer == request.resource.data.choice)
+        && getAfter(qPath(request.resource.data.qid)).data.answerCount == get(qPath(request.resource.data.qid)).data.answerCount + 1
+        && getAfter(/databases/$(database)/documents/users/$(me())).data.lastAid == aid;
+    }
+
+    // 解き直しの記録（書き込みは本人だけ・初回の回答後のみ。レベル計算のためメンバーは読める）
+    match /tries/{aid} {
+      allow read: if isMember();
+      allow create, update: if isMember()
+        && request.resource.data.keys().hasOnly(['uid','qid','log','ats','first'])
+        && request.resource.data.uid == me()
+        && request.resource.data.qid is string
+        && aid == request.resource.data.qid + '_' + me()
+        && request.resource.data.log is list
+        && request.resource.data.log.size() <= 500
+        && request.resource.data.ats is list
+        && request.resource.data.ats.size() == request.resource.data.log.size()
+        && request.resource.data.first == get(aPath(aid)).data.correct
+        && exists(aPath(aid));
+    }
+
+    // お気に入り（誰がどの問題をお気に入りにしたか。登録・解除は本人だけ）
+    match /favs/{fid} {
+      allow read: if isMember();
+      allow create: if isMember()
+        && request.resource.data.keys().hasOnly(['qid','uid'])
+        && request.resource.data.uid == me()
+        && request.resource.data.qid is string
+        && fid == request.resource.data.qid + '_' + me()
+        && exists(qPath(request.resource.data.qid));
+      allow delete: if isMember() && resource.data.uid == me();
+    }
+
+    // ゲームの設定（ダメージ・EXP・ボスのHP）：全員が読める。管理者だけが変更できる
+    function pt(v) { return v is int && v >= 0 && v <= 50; }
+    match /config/{id} {
+      allow read: if isMember();
+      allow write: if isAdmin()
+        && id == 'points'
+        && request.resource.data.keys().hasOnly(['dmg','exp','postCap','bossHp'])
+        && request.resource.data.dmg.keys().hasOnly(['post','fresh','ok','retry'])
+        && pt(request.resource.data.dmg.post) && pt(request.resource.data.dmg.fresh)
+        && pt(request.resource.data.dmg.ok) && pt(request.resource.data.dmg.retry)
+        && request.resource.data.exp.keys().hasOnly(['post','fresh','ok','retry','fav'])
+        && pt(request.resource.data.exp.post) && pt(request.resource.data.exp.fresh)
+        && pt(request.resource.data.exp.ok) && pt(request.resource.data.exp.retry) && pt(request.resource.data.exp.fav)
+        && pt(request.resource.data.postCap) && request.resource.data.postCap >= 1
+        && (!('bossHp' in request.resource.data)
+            || (request.resource.data.bossHp is list && request.resource.data.bossHp.size() <= 40));
+    }
+
+    // 合言葉：管理者だけが読み書きできる（メンバーにもルールの外からも見えない）
+    match /secrets/{id} {
+      allow read: if isAdmin() && id == 'invite';
+      allow write: if isAdmin() && id == 'invite'
+        && request.resource.data.keys().hasOnly(['code'])
+        && request.resource.data.code is string
+        && request.resource.data.code.size() >= 4
+        && request.resource.data.code.size() <= 32;
+    }
+
+    // メンバー（表示名と成績）
+    match /users/{u} {
+      // メンバーは全員の名前・成績を読める。登録前の人は自分のドキュメントだけ確認できる
+      allow read: if (signedIn() && u == me()) || isMember();
+      // 初回の名前登録（Googleアカウントのメールと紐づけて保存）。合言葉が正しい人だけ（管理者は合言葉なしで登録できる）
+      allow create: if signedIn() && u == me()
+        && request.resource.data.keys().hasOnly(['name','email','code','answered','correct','fresh','lastAid','joined','lastSeen'])
+        && (request.auth.token.email in admins()
+            || request.resource.data.code == get(/databases/$(database)/documents/secrets/invite).data.code)
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 30
+        && request.resource.data.answered == 0
+        && request.resource.data.correct == 0
+        && request.resource.data.fresh == 0
+        && request.resource.data.lastAid == ''
+        && request.resource.data.joined == request.time
+        && request.resource.data.lastSeen == request.time;
+      allow update: if (isMember() && u == me() && (
+        // 表示名の変更
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.name.size() <= 30)
+        ||
+        // 最終アクセスの記録
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastSeen'])
+          && request.resource.data.lastSeen == request.time)
+        ||
+        // 回答と同時に成績を +1
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answered','correct','fresh','lastAid'])
+          && request.resource.data.get('fresh', 0) - resource.data.get('fresh', 0)
+               in [0, request.resource.data.correct - resource.data.correct]
+          && request.resource.data.lastAid is string
+          && !exists(aPath(request.resource.data.lastAid))
+          && existsAfter(aPath(request.resource.data.lastAid))
+          && getAfter(aPath(request.resource.data.lastAid)).data.uid == me()
+          && request.resource.data.answered == resource.data.answered + 1
+          && request.resource.data.correct == resource.data.correct
+               + (getAfter(aPath(request.resource.data.lastAid)).data.correct == true ? 1 : 0))
+      ))
+      ||
+      // 管理者：名前の変更・利用の停止／再開
+      (isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','disabled'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 30
+        && request.resource.data.get('disabled', false) is bool);
+    }
+
+  }
+}
