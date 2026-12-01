@@ -753,7 +753,7 @@ const BASE_MEMBERS = 5; // 上のHPは5人用。新しい人が参加すると�
 // 初期値。管理者はアプリの「成績」タブ →「⚙️ ゲームの設定」から、ダメージ・EXP・ボスのHPを変更できる（全員に即反映）
 const DEFAULT_CFG = {
   dmg: { post:5, post2:3, fresh:2, ok:1, retry:1, favAdd:0 },          // ボスへのダメージ（post2＝その日の4問目以降の出題）
-  exp: { post:5, post2:3, fresh:2, ok:1, retry:1, fav:3, favAdd:1, allWrong:5 }, // 自分のEXP（allWrong＝自分の問題が他の全員に不正解だったときのマイナス）
+  exp: { post:5, post2:3, fresh:2, ok:1, retry:1, fav:3, favAdd:1, allWrong:0 }, // 自分のEXP（allWrong＝自分の問題が他の全員に不正解だったときのマイナス）
   postCap: 3,                                        // 1日○問目までは post、それ以降は post2
   bossHp: null                                       // null＝初期のHP（BOSSESのhp）を使う
 };
@@ -1497,14 +1497,14 @@ function rulesBox(title, open) {
     ["⭕", "それより前の問題に正解", `+${DMG.ok}`, `+${EXP.ok}`, ""],
     ["❌", "不正解", "0", "0", "解き直しで取り返せる"],
     ["🔁", "間違えた問題を解き直して初めて正解", `+${DMG.retry1}`, `+${EXP.retry1}`, "1問1回だけ"],
-    ["😵", "自分の問題が、他のメンバー全員に不正解", "—", EXP.allWrong ? `−${EXP.allWrong}` : "0", "問題や正解に誤りがないか見直そう"]
+    EXP.allWrong ? ["😵", "自分の問題が、他のメンバー全員に不正解", "—", `−${EXP.allWrong}`, "問題や正解に誤りがないか見直そう"] : null
   ];
   S.rulesOpen ??= {};
   return h("details", { class:"rules", open: !!(S.rulesOpen[title] ?? open), ontoggle: e => { S.rulesOpen[title] = e.target.open; } },
     h("summary", {}, title),
     h("table", {},
       h("tr", {}, h("th", {}, "やること"), h("th", { style:"white-space:nowrap" }, "⚔️ダメージ"), h("th", { style:"white-space:nowrap" }, "✨EXP")),
-      rows.map(([ic, act, dmg, exp, note]) => h("tr", {},
+      rows.filter(Boolean).map(([ic, act, dmg, exp, note]) => h("tr", {},
         h("td", {}, h("div", {}, ic + " " + act), note ? h("div", { class:"muted", style:"font-size:11px" }, note) : null),
         h("td", { class:"num" }, dmg), h("td", { class:"num" }, exp)))),
     h("ul", { class:"rnotes" },
@@ -1926,7 +1926,7 @@ function viewDetail() {
     q.editCount ? h("div", { class:"edited" }, `✏️ ${fmtDateTime(q.editedAt?.toMillis?.())} に出題者が修正しました`,
       q.editCount > 1 ? `（${q.editCount}回目）` : "",
       my && my.at?.toMillis?.() < q.editedAt?.toMillis?.() ? h("div", { style:"font-size:11px" }, "※あなたは修正前に回答しています。問題文や選択肢が変わっている場合があります。") : null) : null,
-    mine && isAllWrong(q) ? h("div", { class:"allwrong" }, `😵 他のメンバー全員が不正解でした（出題者 −${EXP.allWrong}EXP）。問題文や正解に誤りがないか確認して、必要なら下の「問題を修正する」から直してください。`) : null,
+    mine && isAllWrong(q) ? h("div", { class:"allwrong" }, `😵 他のメンバー全員が不正解でした${EXP.allWrong ? `（出題者 −${EXP.allWrong}EXP）` : ""}。問題文や正解に誤りがないか確認して、必要なら下の「問題を修正する」から直してください。`) : null,
     h("div", { class:"qtext" }, rich(q.text)),
     q.hasImage ? qImageEl(q) : null,
     h("div", { style:"margin:2px 0 4px" }, ratePill(q, true)),
@@ -2487,7 +2487,7 @@ function viewStats() {
           diff >= 0 ? `🏃 ペース順調！今日の目標Lv${goal}をクリア（12/17にLv${TOP_LV}「${titleOf(TOP_LV)}」が目標）`
                     : `⏳ 今日の目標はLv${goal}（あと${needFor(goal) - myE.total}EXP）。毎日「${PACE_POSTS}問出題＋他の人の問題を全問正解＋お気に入り${PACE_FAVS}個」で12/17にLv${TOP_LV}！`); })(),
       h("p", { class:"muted", style:"font-size:12px;margin:8px 0 0" },
-        `内訳：出題 ${myE.parts.posts}／お気に入りされた ${myE.parts.favs}／お気に入り登録 ${myE.parts.favAdd}／正解 ${myE.parts.answers}／解き直し ${myE.parts.retry}` + (myE.allWrongN ? `／全員不正解の問題 ${myE.parts.penalty}（${myE.allWrongN}問）` : "")),
+        `内訳：出題 ${myE.parts.posts}／お気に入りされた ${myE.parts.favs}／お気に入り登録 ${myE.parts.favAdd}／正解 ${myE.parts.answers}／解き直し ${myE.parts.retry}` + (myE.allWrongN && EXP.allWrong ? `／全員不正解の問題 ${myE.parts.penalty}（${myE.allWrongN}問）` : "")),
       rulesBox("✨ EXPのもらい方")),
 
     h("section", { class:"card" }, h("h2", {}, "装備コレクション"),
