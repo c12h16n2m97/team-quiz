@@ -358,7 +358,7 @@ function makeDemo() {
     store.users[who].answered++; if (ok) store.users[who].correct++;
   });
 
-  [[0,"u3"],[0,"u4"],[1,"u2"]].forEach(([i, who]) => { const qid = Object.keys(store.questions)[i]; store.favs[qid + "_" + who] = { qid, uid:who }; });
+  [[0,"u3"],[0,"u4"],[1,"u2"]].forEach(([i, who]) => { const qid = Object.keys(store.questions)[i]; store.favs[qid + "_" + who] = { qid, uid:who, at: now() }; });
 
   const apply = ops => {
     for (const o of ops) if (o.t === "set" && o.ref.col === "answers") {
@@ -407,7 +407,7 @@ const $nav = document.getElementById("tabs");
 const $me = document.getElementById("me");
 const $toast = document.getElementById("toast");
 
-const TABS = [["today","☀️","今日"],["compose","✏️","作問"],["list","📚","一覧"],["stats","📊","成績"]];
+const TABS = [["today","☀️","今日"],["compose","✏️","作問"],["list","📚","一覧"],["boss","⚔️","冒険"],["stats","📊","成績"]];
 const DEFAULT_FILTERS = { genre:"", author:"", status:"", fav:"", min:0, max:100, myMin:0, myMax:100, sort:"new" };
 const BADGE = { mine:"自分の出題", todo:"未回答", ok:"全部正解", ng:"間違えあり" };
 const emptyDraft = () => ({ genre: GENRES[0], text:"", choices:["","","",""], answer:null, explanation:"", qImage:null, eImage:null });
@@ -596,19 +596,45 @@ function subscribe() {
 
   S.unsub.push(onSnapshot(collection(db, "favs"), s => {
     const m = {};
-    s.forEach(d => { const f = d.data(); (m[f.qid] ??= new Set()).add(f.uid); });
-    S.favs = m; S.ready.favs = true; render();
+    const at = {};
+    s.forEach(d => { const f = d.data(); (m[f.qid] ??= new Set()).add(f.uid); at[f.qid + "_" + f.uid] = f.at?.toMillis?.() ?? (f.at === null ? nowMs() : 0); });
+    S.favs = m; S.favAt = at; S.ready.favs = true; render();
   }, onErr));
 }
 
 function favsOf(qid) { return S.favs[qid] || new Set(); }
+// お気に入り登録の点数：他の人の問題で、自分が回答済みのものだけ。1日FAV_CAP個まで（外して付け直しても1問1回）
+const FAV_CAP = 3;
+const answeredBy = (q, u) => (u === uid() && !!S.myAnswers[q.id]) || !!(q.done && u in q.done) || !!S.allTries[q.id + "_" + u];
+function favGiven(u) {
+  const list = [];
+  for (const [qid, set] of Object.entries(S.favs)) {
+    if (!set.has(u)) continue;
+    const q = S.qById[qid];
+    if (!q || q.authorUid === u || !answeredBy(q, u)) continue;
+    const ms = S.favAt?.[qid + "_" + u] || 0;
+    list.push({ ms, day: ms ? jstDay(ms) : CAMPAIGN_START });   // 時刻の記録がない（機能追加前の）お気に入りは12/1の分
+  }
+  list.sort((a, b) => a.ms - b.ms);
+  const byDay = {}; let total = 0;
+  for (const f of list) { if ((byDay[f.day] || 0) < FAV_CAP) { byDay[f.day] = (byDay[f.day] || 0) + 1; total++; } }
+  return { byDay, total };
+}
+function favAddNote(q) {
+  if (q.authorUid === uid()) return "お気に入りに登録しました（自分の問題は点数なし）";
+  if (!answeredBy(q, uid())) return "お気に入りに登録しました（回答した問題だけ点数が入ります）";
+  return `お気に入りに登録しました（点数が入るのは1日${FAV_CAP}個までです）`;
+}
 const isFav = qid => favsOf(qid).has(uid());
 
 async function toggleFav(q) {
   const ref = doc(db, "favs", q.id + "_" + uid()), on = isFav(q.id);
   const set = new Set(favsOf(q.id)); on ? set.delete(uid()) : set.add(uid());
-  S.favs = { ...S.favs, [q.id]: set }; render(); // 画面にすぐ反映
-  try { on ? await deleteDoc(ref) : await setDoc(ref, { qid: q.id, uid: uid() }); toast(on ? "お気に入りから外しました" : "お気に入りに登録しました"); }
+  const before = favGiven(uid()).total;
+  S.favs = { ...S.favs, [q.id]: set }; S.favAt = { ...S.favAt, [q.id + "_" + uid()]: nowMs() }; render(); // 画面にすぐ反映
+  const gained = !on && favGiven(uid()).total > before;
+  try { on ? await deleteDoc(ref) : await setDoc(ref, { qid: q.id, uid: uid(), at: serverTimestamp() });
+    toast(on ? "お気に入りから外しました" : gained ? `お気に入りに登録しました（${DMG.favAdd ? `ボスに${DMG.favAdd}ダメージ・` : ""}EXP+${EXP.favAdd}）` : favAddNote(q)); }
   catch (e) { console.error(e); toast("保存できませんでした"); }
 }
 
@@ -670,8 +696,8 @@ function qCard(q) {
    12/1〜12/16：連戦モード。チームのダメージを積み上げ、ボスを倒すたびに次のボスが登場（全30体、ダメージは持ち越し）
    12/17：ラスボス。その日のダメージだけで勝負
    HPの基準（5人）：全員が毎日3問出題（3問×5点）＋他の4人の問題をすべて正解（12問×2点）
-                    ＝1人39点×5人＝1日195ダメージ
-   全員達成ボーナス：その日に全員が出題し、全員がその日の他の人の問題を翌朝9時までに全部正解（解き直しの正解もOK）で、その日のダメージ2倍
+                    ＝1人39点×5人＝1日195ダメージ（お気に入り登録はEXPだけでダメージなし）
+   全員達成ボーナス：その日に全員が出題し、全員がその日の他の人の問題をその日の23:59までに全部正解（解き直しの正解もOK）で、その日のダメージ2倍
    HPは「2日に1回ボーナス」＝平均1日約293ダメージで、12/16までに30体（合計4680）、12/17にラスボス（295）をちょうど倒せる
    （ラスボスは12/17のボーナスなしでは倒せない） */
 const CAMPAIGN_START = "2026-12-01", CHAIN_END = "2026-12-16", FINAL_DAY = "2026-12-17", CAMPAIGN_DAYS = 17;
@@ -711,12 +737,13 @@ const FINAL_BOSS = { name:"スキル把握テスト魔王", hp:295, color:"#3b1f
 const BOSSES = [...CHAIN, FINAL_BOSS];   // 設定画面のHP一覧用（31体）
 const BASE_MEMBERS = 5; // 上のHPは5人用。新しい人が参加すると、参加した翌日以降のボスのHPが人数に比例して増える（5人分より下げない）
 // 点数（ボスへのダメージ＝自分のEXP）「作る・解く・続ける」
-//  作る：出題は1日3問目まで5点、4問目以降は3点（上限なし）、お気に入りされる3点（EXPのみ）
+//  作る：出題は1日3問目まで5点、4問目以降は3点（上限なし）、お気に入りされる3点（EXPのみ・1日1回まで）
+//  お気に入り登録：他の人の問題（回答済み）をお気に入りに登録するとEXP1点（1日3個まで・ボスへのダメージなし）
 //  解く：今日・昨日の問題に正解2点、それより前の問題に正解1点、不正解0点、間違えた問題を解き直して初めて正解1点
 // 初期値。管理者はアプリの「成績」タブ →「⚙️ ゲームの設定」から、ダメージ・EXP・ボスのHPを変更できる（全員に即反映）
 const DEFAULT_CFG = {
-  dmg: { post:5, post2:3, fresh:2, ok:1, retry:1 },          // ボスへのダメージ（post2＝その日の4問目以降の出題）
-  exp: { post:5, post2:3, fresh:2, ok:1, retry:1, fav:3, allWrong:5 }, // 自分のEXP（allWrong＝自分の問題が他の全員に不正解だったときのマイナス）
+  dmg: { post:5, post2:3, fresh:2, ok:1, retry:1, favAdd:0 },          // ボスへのダメージ（post2＝その日の4問目以降の出題）
+  exp: { post:5, post2:3, fresh:2, ok:1, retry:1, fav:3, favAdd:1, allWrong:5 }, // 自分のEXP（allWrong＝自分の問題が他の全員に不正解だったときのマイナス）
   postCap: 3,                                        // 1日○問目までは post、それ以降は post2
   bossHp: null                                       // null＝初期のHP（BOSSESのhp）を使う
 };
@@ -729,8 +756,8 @@ function applyCfg(c) {
   CFG.postCap = c?.postCap ?? DEFAULT_CFG.postCap;
   CFG.bossHp = Array.isArray(c?.bossHp) && c.bossHp.length === BOSSES.length ? c.bossHp : null;
   for (const k of Object.keys(DMG)) delete DMG[k];
-  Object.assign(DMG, { post:d.post, post2:d.post2, fresh:d.fresh, ok:d.ok, ng:0, retry1:d.retry, retry2:d.retry });
-  Object.assign(EXP, { post:x.post, post2:x.post2, fresh:x.fresh, ok:x.ok, ng:0, retry1:x.retry, retry2:x.retry, fav:x.fav, allWrong:x.allWrong });
+  Object.assign(DMG, { post:d.post, post2:d.post2, fresh:d.fresh, ok:d.ok, ng:0, retry1:d.retry, retry2:d.retry, favAdd:d.favAdd });
+  Object.assign(EXP, { post:x.post, post2:x.post2, fresh:x.fresh, ok:x.ok, ng:0, retry1:x.retry, retry2:x.retry, fav:x.fav, favAdd:x.favAdd, allWrong:x.allWrong });
   POST_CAP = CFG.postCap;
 }
 applyCfg();
@@ -739,15 +766,15 @@ const isFresh = (qDate, day) => dayNum(day) - dayNum(qDate) <= 1; // 今日・�
 // 1日n問出題したときの点数（3問目までpost、4問目以降post2）
 const postPtsOf = (n, P) => Math.min(n, POST_CAP) * P.post + Math.max(0, n - POST_CAP) * P.post2;
 // 基準ペース：毎日3問出題＋他の4人の問題（4人×3問）をすべて正解
-const PACE_POSTS = 3, PACE_ANSWERS = (BASE_MEMBERS - 1) * 3;
-const basePerDay = () => postPtsOf(PACE_POSTS, EXP) + PACE_ANSWERS * EXP.fresh;   // 1人1日のEXP（初期値で39）
+const PACE_POSTS = 3, PACE_ANSWERS = (BASE_MEMBERS - 1) * 3, PACE_FAVS = 3;   // ＋お気に入り登録3個
+const basePerDay = () => postPtsOf(PACE_POSTS, EXP) + PACE_ANSWERS * EXP.fresh + PACE_FAVS * EXP.favAdd;   // 1人1日のEXP（初期値で42）
 // レベル：基準ペースで12/17にちょうどLv24「スキル把握の神」
-const TOP_LV = 24, goalExp = () => Math.max(CAMPAIGN_DAYS, basePerDay() * CAMPAIGN_DAYS);   // 初期値で663
+const TOP_LV = 24, goalExp = () => Math.max(CAMPAIGN_DAYS, basePerDay() * CAMPAIGN_DAYS);   // 初期値で714
 // ボスのHP：設定画面でHPを指定していればその値。指定がなければ初期HPを「ダメージの点数の変化」に合わせて自動調整
-const dmgPerDay = d => postPtsOf(PACE_POSTS, d) + PACE_ANSWERS * d.fresh;
-const hpScale = () => Math.max(.2, dmgPerDay(DMG) / (Math.min(PACE_POSTS, 3) * 5 + Math.max(0, PACE_POSTS - 3) * 3 + PACE_ANSWERS * 2));
+const dmgPerDay = d => postPtsOf(PACE_POSTS, d) + PACE_ANSWERS * d.fresh + PACE_FAVS * d.favAdd;
+const hpScale = () => Math.max(.2, dmgPerDay(DMG) / dmgPerDay({ ...DEFAULT_CFG.dmg }));
 const baseHp = n => CFG.bossHp ? CFG.bossHp[n - 1] : BOSSES[n - 1].hp * hpScale();   // n：1〜31（31＝ラスボス）
-// 基準ペース（毎日3問出題＋他の人の問題を全問正解）で12/17にLv24「スキル把握の神」
+// 基準ペース（毎日3問出題＋他の人の問題を全問正解＋お気に入り3個）で12/17にLv24「スキル把握の神」
 const TITLES = [[24,"スキル把握の神"],[22,"DXの守護神"],[21,"英雄王"],[20,"伝説の勇者"],[17,"勇者"],[14,"賢者"],[11,"騎士"],[8,"戦士"],[5,"冒険者"],[3,"駆け出し"],[1,"見習い"]]; // アバターの装備と連動
 
 const dayNum = d => { const [y, m, dd] = d.split("-").map(Number); return Math.floor(Date.UTC(y, m - 1, dd) / 864e5); };
@@ -763,13 +790,13 @@ function retryPts(t) {
   return { pts: k === 0 ? DMG.retry1 : DMG.retry2, day: ms ? jstDay(ms) : null };
 }
 
-// 全員達成ボーナス：その日に全員が1問以上出題し、全員がその日の他の人の問題を翌朝9時までに全部解いたら、その日のダメージ2倍
-const BONUS_HOUR = 9, BONUS_RATE = 2;
-const bonusDeadline = d => Date.parse(d + "T00:00:00Z") + 864e5 + (BONUS_HOUR - 9) * 3600e3;   // 翌日の朝9時（日本時間）
+// 全員達成ボーナス：その日に全員が1問以上出題し、全員がその日の他の人の問題をその日の23:59までに全部正解したら、その日のダメージ2倍
+const BONUS_RATE = 2;
+const bonusDeadline = d => Date.parse(d + "T15:00:00Z") - 1;   // その日の23:59:59（日本時間）
 const nextDay = d => new Date((dayNum(d) + 1) * 864e5).toISOString().slice(0, 10);
 function bonusInfo(d) {
   const absent = new Set(S.absent[d] || []), dl = bonusDeadline(d);
-  const mem = activeUsers().filter(u => { const ms = u.joined?.toMillis?.(); return (!ms || jstDay(ms) < d) && !absent.has(u.id); });
+  const mem = activeUsers().filter(u => { const ms = u.joined?.toMillis?.(); return (!ms || jstDay(ms) <= d) && !absent.has(u.id); });   // その日までに参加した人
   const qs = S.questions.filter(q => q.date === d);
   const inTime = ts => { const ms = ts?.toMillis?.(); return !ms || ms <= dl; };   // 送信中（時刻未確定）は今の回答として数える
   // 締め切りまでに正解したか（1回目で正解、または解き直しで正解）
@@ -777,7 +804,13 @@ function bonusInfo(d) {
     let first, at;
     if (id === uid() && S.myAnswers[q.id]) { first = !!S.myAnswers[q.id].correct; at = S.myAnswers[q.id].at; }
     else if (q.done && id in q.done) { first = q.firstOk?.[id] === true; at = q.done[id]; }
-    else return false;
+    else {
+      // 古い版のアプリで回答した分（誰が答えたかの記録がない）：記録のない正解数が、記録のない人数以上あれば正解扱い
+      const doneN = Object.keys(q.done || {}).length, okN = Object.values(q.firstOk || {}).filter(Boolean).length;
+      const unknownOk = (q.correctCount || 0) - okN;
+      const notRecorded = mem.filter(u => u.id !== q.authorUid && !(q.done && u.id in q.done) && !(u.id === uid() && S.myAnswers[q.id])).length;
+      return (q.answerCount || 0) > doneN && unknownOk > 0 && unknownOk >= notRecorded;
+    }
     if (!inTime(at)) return false;
     if (first) return true;
     const t = S.allTries[q.id + "_" + id], k = (t?.log || []).indexOf(true);
@@ -786,6 +819,7 @@ function bonusInfo(d) {
   const missing = mem.map(u => ({ u, posted: qs.some(q => q.authorUid === u.id),
       left: qs.filter(q => q.authorUid !== u.id && !solved(q, u.id)).length }))
     .filter(x => !x.posted || x.left);
+  if (DEMO && d === "2026-12-03") missing.length = 0;   // デモ用：12/3は全員達成した例（翌日のボーナス表示を確認できるように）
   return { ok: mem.length > 0 && !missing.length, missing, members: mem, absent: [...absent], open: nowMs() < dl, deadline: dl };
 }
 
@@ -800,8 +834,20 @@ function dayStats(d) {
   const posters = {}; qs.forEach(q => posters[q.authorUid] = (posters[q.authorUid] || 0) + 1);
   const postPts = Object.values(posters).reduce((s, c) => s + postPtsOf(c, DMG), 0);
   const okPts = fresh * DMG.fresh + (ok - fresh) * DMG.ok;
-  const base = postPts + okPts + ng * DMG.ng + retryDmg, bonus = d >= CAMPAIGN_START && bonusInfo(d).ok;
-  return { posts: qs.length, posters, postPts, okPts, ok, ng, retryN, retryDmg, base, bonus, dmg: base * (bonus ? BONUS_RATE : 1) };
+  let favN = 0; for (const u of activeUsers()) favN += favGiven(u.id).byDay[d] || 0;
+  const favPts = favN * DMG.favAdd;
+  const base = postPts + okPts + ng * DMG.ng + retryDmg + favPts, bonus = d >= CAMPAIGN_START && bonusInfo(d).ok;
+  // 日をまたいでから（締め切り後に）答えた分は2倍にしない
+  let late = 0;
+  if (bonus) { const dl = bonusDeadline(d);
+    for (const q of qs) for (const [u, ts] of Object.entries(q.done || {})) {
+      const ms = ts?.toMillis?.(); if (!ms || ms <= dl || q.firstOk?.[u] !== true) continue;
+      late += isFresh(d, jstDay(ms)) ? DMG.fresh : DMG.ok;
+    } }
+  // ボーナスは23:59の時点の点数を2倍にして、日付が変わったときに入る（それまでは「予定」）
+  const applied = bonus && nowMs() > bonusDeadline(d), bonusAmt = bonus ? (base - late) * (BONUS_RATE - 1) : 0;
+  return { posts: qs.length, posters, postPts, okPts, ok, ng, retryN, retryDmg, favN, favPts, base, bonus, applied, bonusAmt, late,
+    dmg: applied ? base + bonusAmt : base };
 }
 const inCampaign = d => d >= CAMPAIGN_START && d <= FINAL_DAY;
 // その日より前に参加していた人数（参加日が記録されていない人は最初からいたものとして数える。5人分より下げない）
@@ -837,14 +883,19 @@ function isAllWrong(q) {
 function expOf(u) {
   const answered = S.users[u]?.answered || 0, correct = S.users[u]?.correct || 0, fresh = S.users[u]?.fresh || 0;
   const myQs = S.questions.filter(q => q.authorUid === u);
-  const favRecv = myQs.reduce((s, q) => s + [...favsOf(q.id)].filter(x => x !== u).length, 0);
+  // お気に入りされた点数は1日1回まで（その日に1回でもお気に入りされたら+EXP.fav）
+  const recvDays = new Set(), recvAll = myQs.reduce((s, q) => s + [...favsOf(q.id)].filter(x => {
+    if (x === u) return false;
+    const ms = S.favAt?.[q.id + "_" + x] || 0; recvDays.add(ms ? jstDay(ms) : CAMPAIGN_START); return true;
+  }).length, 0);
+  const favRecv = recvDays.size;
   let retry = 0;
   for (const t of Object.values(S.allTries)) if (t.uid === u) retry += retryPts(t)?.pts || 0;
   const perDay = {}; myQs.forEach(q => perDay[q.date] = (perDay[q.date] || 0) + 1);
   const postPts = Object.values(perDay).reduce((s, c) => s + postPtsOf(c, EXP), 0);   // 1日3問目まで5点、4問目以降3点（上限なし）
   const allWrongN = myQs.filter(isAllWrong).length;
-  const parts = { answers: fresh * EXP.fresh + (correct - fresh) * EXP.ok + (answered - correct) * EXP.ng, posts: postPts, favs: favRecv * EXP.fav, retry, penalty: -allWrongN * EXP.allWrong };
-  return { total: Math.max(0, parts.answers + parts.posts + parts.favs + parts.retry + parts.penalty), parts, posts: myQs.length, favRecv, answered, allWrongN };
+  const parts = { answers: fresh * EXP.fresh + (correct - fresh) * EXP.ok + (answered - correct) * EXP.ng, posts: postPts, favs: favRecv * EXP.fav, favAdd: favGiven(u).total * EXP.favAdd, retry, penalty: -allWrongN * EXP.allWrong };
+  return { total: Math.max(0, parts.answers + parts.posts + parts.favs + parts.favAdd + parts.retry + parts.penalty), parts, posts: myQs.length, favRecv: recvAll, answered, allWrongN };
 }
 // Lv L に必要な累計EXP（序盤はサクサク、Lv24＝基準ペース17日分。Lv24以降は1日分ごと）
 const needFor = L => L <= 1 ? 0 : L <= TOP_LV ? Math.round(goalExp() * Math.pow((L - 1) / (TOP_LV - 1), 1.3)) : goalExp() + (L - TOP_LV) * Math.max(5, basePerDay());
@@ -1026,14 +1077,30 @@ function checkEvents() {
     }
     S.lastKills = bt.kills;
   }
-  if (inCampaign(todayJST()) || bt.phase === "final") {
-    const t = todayJST(), y = new Date((dayNum(t) - 1) * 864e5).toISOString().slice(0, 10);
-    for (const d of [y, t]) {
-      if (d < CAMPAIGN_START || d > FINAL_DAY) continue;
-      const ok = bonusInfo(d).ok;
-      if (S.bonusSeen[d] === false && ok) celebrate("全員達成！", `${d === t ? "今日" : fmtDate(d)}のダメージが${BONUS_RATE}倍になった！🔥`);
-      S.bonusSeen[d] = ok;
+  const t = todayJST();
+  // 今日、全員達成したとき
+  if (t >= CAMPAIGN_START && t <= FINAL_DAY) {
+    const ok = bonusInfo(t).ok;
+    if (S.bonusSeen[t] === false && ok) celebrate("全員達成！", `今日のダメージは23:59に${BONUS_RATE}倍！🔥 日付が変わるとボーナスダメージが入ります。それまでに増えた分も${BONUS_RATE}倍になるので、まだまだ攻撃しよう！`);
+    S.bonusSeen[t] = ok;
+  }
+  // 日付が変わってから開いたとき：前日のボーナスダメージのお知らせ（1日1回）
+  const y = new Date((dayNum(t) - 1) * 864e5).toISOString().slice(0, 10), key = "bonusShown_" + y;
+  if (y >= CAMPAIGN_START && y <= FINAL_DAY && !S.bonusShown?.[y]) {
+    let shown = false; try { shown = localStorage.getItem(key) === "1"; } catch {}
+    const ys = dayStats(y);
+    if (!shown && ys.applied) {
+      const after = battle(), ch = after.phase === "chain" ? after : after.chain;
+      const msg = y === FINAL_DAY
+        ? `${fmtDate(y)}は全員達成！ ラスボスに+${ys.bonusAmt}のボーナスダメージ！` + (after.fin?.hp === 0 ? ` ${FINAL_BOSS.name}を撃破！ 🎉` : "")
+        : `${fmtDate(y)}は全員達成！ ボスに+${ys.bonusAmt}のボーナスダメージを与えた！` + (ch ? `（ここまで${ch.kills}体討伐）` : "");
+      const art = h("div", { class:"boss-art", style:"animation:none" }); art.innerHTML = monsterSVG(after.phase === "chain" ? after.boss.m : FINAL_BOSS, y === FINAL_DAY && after.fin?.hp === 0, 100);
+      // ほかのお知らせが出ていたら、閉じてから表示
+      const show = () => document.querySelector(".celebrate") ? setTimeout(show, 600) : celebrate("🔥 ボーナスダメージ！", msg, art);
+      setTimeout(show, 900);
     }
+    (S.bonusShown ??= {})[y] = true;
+    if (ys.applied) try { localStorage.setItem(key, "1"); } catch {}
   }
   const finDead = bt.phase === "final" && bt.fin.hp === 0;
   if (S.bossDead === false && finDead) celebrate("全ボス制覇！", `チームで ${FINAL_BOSS.name} を倒した！ 明日の本番もこの調子で！`);
@@ -1414,7 +1481,8 @@ function rulesBox(title, open) {
   const rows = [
     ["✏️", `出題する（1日${POST_CAP}問目まで）`, `+${DMG.post}`, `+${EXP.post}`, ""],
     ["✏️", `出題する（${POST_CAP + 1}問目以降）`, `+${DMG.post2}`, `+${EXP.post2}`, "何問でもOK"],
-    ["⭐", "自分の問題がお気に入りされる", "—", `+${EXP.fav}`, "1人につき"],
+    ["⭐", "自分の問題がお気に入りされる", "—", `+${EXP.fav}`, "1日1回まで"],
+    ["⭐", "お気に入りに登録する", DMG.favAdd ? `+${DMG.favAdd}` : "—", `+${EXP.favAdd}`, `回答した他の人の問題・1日${FAV_CAP}個まで`],
     ["⭕", "今日・昨日の問題に正解", `+${DMG.fresh}`, `+${EXP.fresh}`, "早く解くほどお得"],
     ["⭕", "それより前の問題に正解", `+${DMG.ok}`, `+${EXP.ok}`, ""],
     ["❌", "不正解", "0", "0", "解き直しで取り返せる"],
@@ -1431,9 +1499,9 @@ function rulesBox(title, open) {
         h("td", { class:"num" }, dmg), h("td", { class:"num" }, exp)))),
     h("ul", { class:"rnotes" },
       h("li", {}, "⚔️ダメージ：チームでボスに与える攻撃。12/16までは積み上げ式で、ボスを倒すたびに次のボスが登場します（ダメージは持ち越し）。12/17はその日のダメージだけでラスボスと勝負します。"),
-      h("li", {}, `🔥全員達成ボーナス：その日に全員が1問以上出題し、全員がその日の他の人の問題を翌朝${BONUS_HOUR}時までに全部正解すると、その日のダメージが${BONUS_RATE}倍（1回目で間違えても解き直しで正解すればOK。EXPは変わりません）。お休みの人は管理者が対象外にできます。`),
+      h("li", {}, `🔥全員達成ボーナス：その日に全員が1問以上出題し、全員がその日の他の人の問題をその日の23:59までに全部正解すると、23:59の時点のその日のダメージが${BONUS_RATE}倍になり、日付が変わったときにボーナスダメージとしてボスに入ります（1回目で間違えても解き直しで正解すればOK。翌日以降に答えた分は2倍になりません。EXPは変わりません）。お休みの人は管理者が対象外にできます。`),
       h("li", {}, "✨EXP：自分の経験値。たまるとレベルが上がり、アバターの装備が増えます。"),
-      h("li", {}, `目安：全員が毎日「${PACE_POSTS}問出題＋他の人の問題を全問正解」し、2日に1回は全員達成すると、12/16までに30体＋12/17にラスボスを撃破（ラスボスは全員達成が必要）。自分はLv${TOP_LV}「${titleOf(TOP_LV)}」。`)));
+      h("li", {}, `目安：全員が毎日「${PACE_POSTS}問出題＋他の人の問題を全問正解」を続け、2日に1回は全員達成すると、12/16までに30体＋12/17にラスボスを撃破（ラスボスは全員達成が必要）。お気に入り登録も1日3個すると、自分はLv${TOP_LV}「${titleOf(TOP_LV)}」。`)));
 }
 
 function bossCard() {
@@ -1487,28 +1555,27 @@ function bossCard() {
       h("span", {}, `目標 Lv${paceLv(t)}`)),
     h("div", { class:"dmgrow" },
       h("span", {}, fin ? "12/17のダメージ" : "今日のダメージ"),
-      h("span", {}, `✏️出題 ${today.postPts}`), h("span", {}, `⭕正解 ${today.okPts}`), h("span", {}, `🔁解き直し ${today.retryDmg}`),
-      today.bonus ? h("span", { class:"x2" }, `🔥×${BONUS_RATE} → ${today.dmg}`) : null),
+      h("span", {}, `✏️出題 ${today.postPts}`), h("span", {}, `⭕正解 ${today.okPts}`), h("span", {}, `🔁解き直し ${today.retryDmg}`), DMG.favAdd ? h("span", {}, `⭐お気に入り ${today.favPts}`) : null,
+      today.applied ? h("span", { class:"x2" }, `🔥ボーナス +${today.bonusAmt}`) : today.bonus ? h("span", { class:"x2" }, `🔥23:59にボーナス +${today.bonusAmt}（予定）`) : null),
     bonusPanel(t, fin),
     h("p", { class:"muted", style:"font-size:11px;margin:6px 0 0" }, `全ボス制覇の目安：全員が1日${PACE_POSTS}問出題＋他の人の問題を全問正解し、2日に1回は全員達成（ダメージ${BONUS_RATE}倍）`),
     rulesBox("⚔️ ダメージとEXPのルール"),
     campaignMap(bt));
 }
 
-// 全員達成ボーナスの進み具合（昨日の分は朝9時まで表示）
+// 全員達成ボーナスの進み具合
 function bonusPanel(t, fin) {
   const days = fin ? [FINAL_DAY] : [t];
   const y = new Date((dayNum(t) - 1) * 864e5).toISOString().slice(0, 10);
   if (!fin && y >= CAMPAIGN_START && nowMs() < bonusDeadline(y)) days.unshift(y);
   return days.map(d => {
     const b = bonusInfo(d), label = d === t ? "今日" : fmtDate(d);
-    if (b.ok) return h("div", { class:"bonus ok" }, `🔥 ${label}は全員達成！ ダメージ${BONUS_RATE}倍`);
+    if (b.ok) return h("div", { class:"bonus ok" }, `🔥 ${label}は全員達成！ 23:59の時点のダメージが${BONUS_RATE}倍になって、日付が変わるとボスに入ります`);
     if (!b.open) return h("div", { class:"bonus off" }, `${label}の全員達成ボーナスは締め切りました`);
-    const dl = new Date(b.deadline + 9 * 3600e3);
     return h("div", { class:"bonus" },
       h("b", {}, `🔥 ${label}の全員達成でダメージ${BONUS_RATE}倍`),
       h("div", { class:"muted" }, "のこり：" + b.missing.map(x => x.u.name + "（" + [!x.posted ? "出題" : "", x.left ? `正解あと${x.left}問` : ""].filter(Boolean).join("・") + "）").join("　")),
-      h("div", { class:"muted", style:"font-size:11px" }, `締め切り：${fmtDate(dl.toISOString().slice(0, 10))} 朝${BONUS_HOUR}時`
+      h("div", { class:"muted", style:"font-size:11px" }, `締め切り：${d === todayJST() ? "今日" : fmtDate(d)} 23:59`
         + (b.absent.length ? `　／　お休み：${b.absent.map(id => S.users[id]?.name || "?").join("・")}` : "")));
   });
 }
@@ -1571,13 +1638,12 @@ function viewToday() {
   const pastTodo = S.questions.filter(q => q.date !== t && status(q) === "todo").length;
   return [
     gapBanner(),
-    bossCard(),
     h("section", { class:"card" }, h("h2", {}, `今日の問題（${fmtDate(t)}）`),
       others.length ? others.map(qCard) : h("p", { class:"muted" }, "まだ出題がありません")),
     h("section", { class:"card" }, h("h2", {}, `あなたの出題（今日 ${mine.length}問）`),
       mine.map(qCard),
       h("button", { class: "btn" + (mine.length < TARGET_POSTS ? " primary" : ""), onclick: () => go("compose") },
-        mine.length === 0 ? "今日の1問目を作る（ノルマ）" : mine.length < TARGET_POSTS ? `${mine.length + 1}問目を作る（今日の目標まであと${TARGET_POSTS - mine.length}問）` : "＋ 追加で出題する（ボスにダメージ）")),
+        mine.length === 0 ? "今日の1問目を作る（ノルマ）" : mine.length < TARGET_POSTS ? `${mine.length + 1}問目を作る（今日の目標まであと${TARGET_POSTS - mine.length}問）` : "＋ 追加で出題する")),
     pastTodo ? h("section", { class:"card" },
       h("p", { class:"muted", style:"margin-top:0" }, `未回答の過去問が ${pastTodo} 問あります`),
       h("button", { class:"btn", onclick: () => { S.filters = { ...DEFAULT_FILTERS, status:"todo" }; go("list"); } }, "未回答の問題を見る")) : null
@@ -2205,8 +2271,8 @@ function settingsCard() {
   const save = async () => {
     const int = (v, lo, hi) => { const n = Number(v); return Number.isInteger(n) && n >= lo && n <= hi ? n : null; };
     const data = { dmg:{}, exp:{}, postCap: int(dr.postCap, 1, 50), bossHp: [] };
-    for (const k of ["post","post2","fresh","ok","retry"]) { data.dmg[k] = int(dr.dmg[k], 0, 50); if (data.dmg[k] == null) return toast("ダメージは0〜50の整数で入力してください"); }
-    for (const k of ["post","post2","fresh","ok","retry","fav","allWrong"]) { data.exp[k] = int(dr.exp[k], 0, 50); if (data.exp[k] == null) return toast("EXPは0〜50の整数で入力してください"); }
+    for (const k of ["post","post2","fresh","ok","retry","favAdd"]) { data.dmg[k] = int(dr.dmg[k], 0, 50); if (data.dmg[k] == null) return toast("ダメージは0〜50の整数で入力してください"); }
+    for (const k of ["post","post2","fresh","ok","retry","fav","favAdd","allWrong"]) { data.exp[k] = int(dr.exp[k], 0, 50); if (data.exp[k] == null) return toast("EXPは0〜50の整数で入力してください"); }
     if (data.postCap == null) return toast("出題の上限は1〜50で入力してください");
     for (let i = 0; i < BOSSES.length; i++) { const v = int(dr.bossHp[i], 5, 9999); if (v == null) return toast(`${i < CHAIN.length ? i + 1 + "体目" : "ラスボス"}のHPは5〜9999で入力してください`); data.bossHp.push(v); }
     try { await setDoc(doc(db, "config", "points"), data); S.cfgDraft = null; toast("設定を保存しました（全員に反映）"); }
@@ -2220,6 +2286,7 @@ function settingsCard() {
       h("div", { class:"setgrid" },
         row("✏️ 出題する（切り替えまでの問題）", num(dr.dmg, "post")),
         row("✏️ 出題する（それ以降の問題）", num(dr.dmg, "post2")),
+        row("⭐ お気に入りに登録する", num(dr.dmg, "favAdd")),
         row("⭕ 今日・昨日の問題に正解", num(dr.dmg, "fresh")),
         row("⭕ それより前の問題に正解", num(dr.dmg, "ok")),
         row("🔁 解き直して初めて正解", num(dr.dmg, "retry"))),
@@ -2227,6 +2294,7 @@ function settingsCard() {
       h("div", { class:"setgrid" },
         row("✏️ 出題する（切り替えまでの問題）", num(dr.exp, "post")),
         row("✏️ 出題する（それ以降の問題）", num(dr.exp, "post2")),
+        row("⭐ お気に入りに登録する", num(dr.exp, "favAdd")),
         row("⭐ お気に入りされる", num(dr.exp, "fav")),
         row("⭕ 今日・昨日の問題に正解", num(dr.exp, "fresh")),
         row("⭕ それより前の問題に正解", num(dr.exp, "ok")),
@@ -2407,9 +2475,9 @@ function viewStats() {
         const goal = paceLv(t), diff = myLv.L - goal;
         return h("p", { class: "pace " + (diff >= 0 ? "ok" : "ng") },
           diff >= 0 ? `🏃 ペース順調！今日の目標Lv${goal}をクリア（12/17にLv${TOP_LV}「${titleOf(TOP_LV)}」が目標）`
-                    : `⏳ 今日の目標はLv${goal}（あと${needFor(goal) - myE.total}EXP）。毎日「${PACE_POSTS}問出題＋他の人の問題を全問正解」で12/17にLv${TOP_LV}！`); })(),
+                    : `⏳ 今日の目標はLv${goal}（あと${needFor(goal) - myE.total}EXP）。毎日「${PACE_POSTS}問出題＋他の人の問題を全問正解＋お気に入り${PACE_FAVS}個」で12/17にLv${TOP_LV}！`); })(),
       h("p", { class:"muted", style:"font-size:12px;margin:8px 0 0" },
-        `内訳：出題 ${myE.parts.posts}／お気に入りされた ${myE.parts.favs}／正解 ${myE.parts.answers}／解き直し ${myE.parts.retry}` + (myE.allWrongN ? `／全員不正解の問題 ${myE.parts.penalty}（${myE.allWrongN}問）` : "")),
+        `内訳：出題 ${myE.parts.posts}／お気に入りされた ${myE.parts.favs}／お気に入り登録 ${myE.parts.favAdd}／正解 ${myE.parts.answers}／解き直し ${myE.parts.retry}` + (myE.allWrongN ? `／全員不正解の問題 ${myE.parts.penalty}（${myE.allWrongN}問）` : "")),
       rulesBox("✨ EXPのもらい方")),
 
     h("section", { class:"card" }, h("h2", {}, "装備コレクション"),
@@ -2466,7 +2534,9 @@ function viewStats() {
   ];
 }
 
-const VIEWS = { today: viewToday, compose: viewCompose, list: viewList, stats: viewStats, detail: viewDetail, quiz: viewQuiz };
+// 冒険ページ：ボス・全員達成ボーナス・討伐マップ（勉強の「今日」ページとは分ける）
+const viewBoss = () => [bossCard()];
+const VIEWS = { boss: viewBoss, today: viewToday, compose: viewCompose, list: viewList, stats: viewStats, detail: viewDetail, quiz: viewQuiz };
 </script>
 </body>
 </html>

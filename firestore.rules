@@ -178,7 +178,8 @@ service cloud.firestore {
     match /favs/{fid} {
       allow read: if isMember();
       allow create: if isMember()
-        && request.resource.data.keys().hasOnly(['qid','uid'])
+        && request.resource.data.keys().hasOnly(['qid','uid','at'])
+        && request.resource.data.at == request.time   // 登録した時刻（1日3個までの判定用）
         && request.resource.data.uid == me()
         && request.resource.data.qid is string
         && fid == request.resource.data.qid + '_' + me()
@@ -199,14 +200,15 @@ service cloud.firestore {
       allow write: if isAdmin()
         && id == 'points'
         && request.resource.data.keys().hasOnly(['dmg','exp','postCap','bossHp'])
-        && request.resource.data.dmg.keys().hasOnly(['post','post2','fresh','ok','retry'])
+        && request.resource.data.dmg.keys().hasOnly(['post','post2','fresh','ok','retry','favAdd'])
         && pt(request.resource.data.dmg.post) && pt(request.resource.data.dmg.fresh)
         && pt(request.resource.data.dmg.ok) && pt(request.resource.data.dmg.retry)
-        && request.resource.data.exp.keys().hasOnly(['post','post2','fresh','ok','retry','fav','allWrong'])
+        && request.resource.data.exp.keys().hasOnly(['post','post2','fresh','ok','retry','fav','favAdd','allWrong'])
         && pt(request.resource.data.exp.post) && pt(request.resource.data.exp.fresh)
         && pt(request.resource.data.exp.ok) && pt(request.resource.data.exp.retry) && pt(request.resource.data.exp.fav)
         && pt(request.resource.data.exp.get('allWrong', 0))
         && pt(request.resource.data.dmg.get('post2', 0)) && pt(request.resource.data.exp.get('post2', 0))
+        && pt(request.resource.data.dmg.get('favAdd', 0)) && pt(request.resource.data.exp.get('favAdd', 0))
         && pt(request.resource.data.postCap) && request.resource.data.postCap >= 1
         && (!('bossHp' in request.resource.data)
             || (request.resource.data.bossHp is list && request.resource.data.bossHp.size() <= 40));
