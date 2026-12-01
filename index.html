@@ -705,45 +705,46 @@ function qCard(q) {
 /* ===== ③ 冒険の設定（12/1開始・12/17ラスボス・12/18テスト本番） =====
    12/1〜12/16：連戦モード。チームのダメージを積み上げ、ボスを倒すたびに次のボスが登場（全30体、ダメージは持ち越し）
    12/17：ラスボス。その日のダメージだけで勝負
-   HPの基準（5人）：全員が毎日3問出題（3問×5点）＋他の4人の問題をすべて正解（12問×2点）
+   HPの基準（5人）：全員が毎日3問出題（3問×5点）＋その日の問題に8問正解（8問×2点）＝1人31点×5人＝1日155ダメージ
+   （レベルの基準は別：3問出題＋他の4人の問題をすべて正解（12問×2点））
                     ＝1人39点×5人＝1日195ダメージ（お気に入り登録はEXPだけでダメージなし）
-   全員達成ボーナス：その日に全員が出題し、全員がその日の他の人の問題をその日の23:59までに全部正解（解き直しの正解もOK）で、その日のダメージ2倍
-   HPは「2日に1回ボーナス」＝平均1日約293ダメージで、12/16までに30体（合計4680）、12/17にラスボス（295）をちょうど倒せる
+   全員達成ボーナス：その日に全員が1問以上出題し、全員がその日の他の人の問題に23:59までに5問正解（解き直しの正解もOK）で、その日のダメージ2倍
+   HPは「毎日ボーナス」＝1日310ダメージで、12/16までに30体（合計4960）、12/17にラスボス（310）をちょうど倒せる
    （ラスボスは12/17のボーナスなしでは倒せない） */
 const CAMPAIGN_START = "2026-12-01", CHAIN_END = "2026-12-16", FINAL_DAY = "2026-12-17", CAMPAIGN_DAYS = 17;
 const CHAIN = [ // 弱そうな順。5体ごとに中ボス
-  { name:"付箋パスワードおばけ", hp:90, color:"#fde047", dark:"#a16207", item:"🔑", shape:"sticky" },
-  { name:"ぐうたらマクロ", hp:90, color:"#f7b0c8", dark:"#b04a74", item:"💤", shape:"lazy" },
-  { name:"在宅ソファ魔人", hp:90, color:"#c4b5fd", dark:"#5b21b6", item:"🏠", shape:"sofa" },
-  { name:"長すぎ会議オウル", hp:100, color:"#c9a26b", dark:"#7a5a2e", item:"⏰", shape:"owl" },
-  { name:"二重入力ツインズ", hp:160, color:"#a3d5ff", dark:"#2f6fa8", item:"⌨️", shape:"twins", rank:"mid" },
-  { name:"迷惑メール虫", hp:105, color:"#fde68a", dark:"#b45309", item:"✉️", shape:"mail" },
-  { name:"紙書類ゴーレム", hp:110, color:"#d6c7a1", dark:"#8a7a58", item:"📄", shape:"paper" },
-  { name:"赤ペンレビュー会", hp:115, color:"#f1f5f9", dark:"#b91c1c", item:"✍️", shape:"redpen" },
-  { name:"残業クロック", hp:115, color:"#fb923c", dark:"#9a3412", item:"🌙", shape:"clock" },
-  { name:"運転日報カーゴン", hp:190, color:"#f87171", dark:"#991b1b", item:"🚗", shape:"car", rank:"mid" },
-  { name:"アルコールチェッカー鬼", hp:120, color:"#cbd5e1", dark:"#334155", item:"🍺", shape:"checker" },
-  { name:"承認待ちゾンビ", hp:125, color:"#9fc79a", dark:"#4f7a4a", item:"📝", shape:"zombie" },
-  { name:"スパゲッティ・マクロ", hp:130, color:"#f4c25b", dark:"#a06d10", item:"🍝", shape:"noodle" },
-  { name:"誤送信ジェットデビル", hp:135, color:"#e0f2fe", dark:"#0369a1", item:"✉️", shape:"plane" },
-  { name:"Excel迷宮キューブ", hp:220, color:"#4ade80", dark:"#166534", item:"📊", shape:"grid", rank:"mid" },
-  { name:"出張スーツケース魔", hp:140, color:"#60a5fa", dark:"#1e3a8a", item:"🧳", shape:"suitcase" },
-  { name:"使い回しパスワードバット", hp:140, color:"#5c5470", dark:"#2c2638", item:"🔑", shape:"bat" },
-  { name:"フィッシング・フィッシュ", hp:145, color:"#38bdf8", dark:"#0c4a6e", item:"🎣", shape:"fish" },
-  { name:"サーバーダウン雲", hp:150, color:"#94a3b8", dark:"#334155", item:"⚡", shape:"cloud" },
-  { name:"属人化ドラゴン", hp:250, color:"#6cbf7b", dark:"#2f6b3b", item:"👤", shape:"dragon", rank:"mid" },
-  { name:"シャドーIT", hp:155, color:"#7d6bb0", dark:"#3d3260", item:"👻", shape:"shadow" },
-  { name:"レガシーPCロボ", hp:160, color:"#9ca3af", dark:"#374151", item:"💾", shape:"robot" },
-  { name:"情報漏えいダコ", hp:170, color:"#f472b6", dark:"#9d174d", item:"📤", shape:"octopus" },
-  { name:"ベンダーロックイン鬼", hp:170, color:"#e2884a", dark:"#8f4515", item:"🔒", shape:"oni" },
-  { name:"データ散在ヒドラ", hp:275, color:"#58b5c9", dark:"#1f6f80", item:"🗂️", shape:"hydra", rank:"mid" },
-  { name:"技術的負債ゴーレム", hp:175, color:"#a78b71", dark:"#5c4632", item:"💸", shape:"golem" },
-  { name:"ウイルス大王", hp:180, color:"#a855f7", dark:"#581c87", item:"🦠", shape:"virus" },
-  { name:"ランサム宝箱", hp:185, color:"#b45309", dark:"#78350f", item:"💰", shape:"chest" },
-  { name:"ブラックボックス要塞", hp:185, color:"#4b5563", dark:"#111827", item:"⬛", shape:"fortress" },
-  { name:"レガシー大王", hp:305, color:"#45b3ad", dark:"#1f6a66", item:"👑", shape:"king", rank:"mid" }
+  { name:"付箋パスワードおばけ", hp:95, color:"#fde047", dark:"#a16207", item:"🔑", shape:"sticky" },
+  { name:"ぐうたらマクロ", hp:95, color:"#f7b0c8", dark:"#b04a74", item:"💤", shape:"lazy" },
+  { name:"在宅ソファ魔人", hp:95, color:"#c4b5fd", dark:"#5b21b6", item:"🏠", shape:"sofa" },
+  { name:"長すぎ会議オウル", hp:105, color:"#c9a26b", dark:"#7a5a2e", item:"⏰", shape:"owl" },
+  { name:"二重入力ツインズ", hp:170, color:"#a3d5ff", dark:"#2f6fa8", item:"⌨️", shape:"twins", rank:"mid" },
+  { name:"迷惑メール虫", hp:110, color:"#fde68a", dark:"#b45309", item:"✉️", shape:"mail" },
+  { name:"紙書類ゴーレム", hp:115, color:"#d6c7a1", dark:"#8a7a58", item:"📄", shape:"paper" },
+  { name:"赤ペンレビュー会", hp:120, color:"#f1f5f9", dark:"#b91c1c", item:"✍️", shape:"redpen" },
+  { name:"残業クロック", hp:120, color:"#fb923c", dark:"#9a3412", item:"🌙", shape:"clock" },
+  { name:"運転日報カーゴン", hp:200, color:"#f87171", dark:"#991b1b", item:"🚗", shape:"car", rank:"mid" },
+  { name:"アルコールチェッカー鬼", hp:125, color:"#cbd5e1", dark:"#334155", item:"🍺", shape:"checker" },
+  { name:"承認待ちゾンビ", hp:130, color:"#9fc79a", dark:"#4f7a4a", item:"📝", shape:"zombie" },
+  { name:"スパゲッティ・マクロ", hp:140, color:"#f4c25b", dark:"#a06d10", item:"🍝", shape:"noodle" },
+  { name:"誤送信ジェットデビル", hp:145, color:"#e0f2fe", dark:"#0369a1", item:"✉️", shape:"plane" },
+  { name:"Excel迷宮キューブ", hp:235, color:"#4ade80", dark:"#166534", item:"📊", shape:"grid", rank:"mid" },
+  { name:"出張スーツケース魔", hp:150, color:"#60a5fa", dark:"#1e3a8a", item:"🧳", shape:"suitcase" },
+  { name:"使い回しパスワードバット", hp:150, color:"#5c5470", dark:"#2c2638", item:"🔑", shape:"bat" },
+  { name:"フィッシング・フィッシュ", hp:155, color:"#38bdf8", dark:"#0c4a6e", item:"🎣", shape:"fish" },
+  { name:"サーバーダウン雲", hp:160, color:"#94a3b8", dark:"#334155", item:"⚡", shape:"cloud" },
+  { name:"属人化ドラゴン", hp:265, color:"#6cbf7b", dark:"#2f6b3b", item:"👤", shape:"dragon", rank:"mid" },
+  { name:"シャドーIT", hp:165, color:"#7d6bb0", dark:"#3d3260", item:"👻", shape:"shadow" },
+  { name:"レガシーPCロボ", hp:170, color:"#9ca3af", dark:"#374151", item:"💾", shape:"robot" },
+  { name:"情報漏えいダコ", hp:180, color:"#f472b6", dark:"#9d174d", item:"📤", shape:"octopus" },
+  { name:"ベンダーロックイン鬼", hp:180, color:"#e2884a", dark:"#8f4515", item:"🔒", shape:"oni" },
+  { name:"データ散在ヒドラ", hp:290, color:"#58b5c9", dark:"#1f6f80", item:"🗂️", shape:"hydra", rank:"mid" },
+  { name:"技術的負債ゴーレム", hp:185, color:"#a78b71", dark:"#5c4632", item:"💸", shape:"golem" },
+  { name:"ウイルス大王", hp:190, color:"#a855f7", dark:"#581c87", item:"🦠", shape:"virus" },
+  { name:"ランサム宝箱", hp:195, color:"#b45309", dark:"#78350f", item:"💰", shape:"chest" },
+  { name:"ブラックボックス要塞", hp:195, color:"#4b5563", dark:"#111827", item:"⬛", shape:"fortress" },
+  { name:"レガシー大王", hp:330, color:"#45b3ad", dark:"#1f6a66", item:"👑", shape:"king", rank:"mid" }
 ];
-const FINAL_BOSS = { name:"スキル把握テスト魔王", hp:295, color:"#3b1f5c", dark:"#160a26", item:"🎓", shape:"demonlord", rank:"last" };
+const FINAL_BOSS = { name:"スキル把握テスト魔王", hp:310, color:"#3b1f5c", dark:"#160a26", item:"🎓", shape:"demonlord", rank:"last" };
 const BOSSES = [...CHAIN, FINAL_BOSS];   // 設定画面のHP一覧用（31体）
 const BASE_MEMBERS = 5; // 上のHPは5人用。新しい人が参加すると、参加した翌日以降のボスのHPが人数に比例して増える（5人分より下げない）
 // 点数（ボスへのダメージ＝自分のEXP）「作る・解く・続ける」
@@ -781,7 +782,8 @@ const basePerDay = () => postPtsOf(PACE_POSTS, EXP) + PACE_ANSWERS * EXP.fresh +
 // レベル：基準ペースで12/17にちょうどLv24「スキル把握の神」
 const TOP_LV = 24, goalExp = () => Math.max(CAMPAIGN_DAYS, basePerDay() * CAMPAIGN_DAYS);   // 初期値で714
 // ボスのHP：設定画面でHPを指定していればその値。指定がなければ初期HPを「ダメージの点数の変化」に合わせて自動調整
-const dmgPerDay = d => postPtsOf(PACE_POSTS, d) + PACE_ANSWERS * d.fresh + PACE_FAVS * d.favAdd;
+const BOSS_PACE_ANSWERS = 8;   // ボスの基準：1人1日3問出題＋8問正解（毎日全員達成する前提）
+const dmgPerDay = d => postPtsOf(PACE_POSTS, d) + BOSS_PACE_ANSWERS * d.fresh + PACE_FAVS * d.favAdd;
 const hpScale = () => Math.max(.2, dmgPerDay(DMG) / dmgPerDay({ ...DEFAULT_CFG.dmg }));
 const baseHp = n => CFG.bossHp ? CFG.bossHp[n - 1] : BOSSES[n - 1].hp * hpScale();   // n：1〜31（31＝ラスボス）
 // 基準ペース（毎日3問出題＋他の人の問題を全問正解＋お気に入り3個）で12/17にLv24「スキル把握の神」
@@ -800,8 +802,8 @@ function retryPts(t) {
   return { pts: k === 0 ? DMG.retry1 : DMG.retry2, day: ms ? jstDay(ms) : null };
 }
 
-// 全員達成ボーナス：その日に全員が1問以上出題し、全員がその日の他の人の問題をその日の23:59までに全部正解したら、その日のダメージ2倍
-const BONUS_RATE = 2;
+// 全員達成ボーナス：その日に全員が1問以上出題し、全員がその日の他の人の問題に23:59までに5問正解したら、その日のダメージ2倍
+const BONUS_RATE = 2, BONUS_OK = 5;   // 全員達成：1問以上出題＋その日の他の人の問題に5問正解
 const bonusDeadline = d => Date.parse(d + "T15:00:00Z") - 1;   // その日の23:59:59（日本時間）
 const nextDay = d => new Date((dayNum(d) + 1) * 864e5).toISOString().slice(0, 10);
 function bonusInfo(d) {
@@ -826,9 +828,11 @@ function bonusInfo(d) {
     const t = S.allTries[q.id + "_" + id], k = (t?.log || []).indexOf(true);
     return k >= 0 && (!t.ats?.[k] || t.ats[k] <= dl);
   };
-  const missing = mem.map(u => ({ u, posted: qs.some(q => q.authorUid === u.id),
-      left: qs.filter(q => q.authorUid !== u.id && !solved(q, u.id)).length }))
-    .filter(x => !x.posted || x.left);
+  // 条件：1問以上出題＋その日の他の人の問題にBONUS_OK問正解（その日の他の人の問題が少ないときはその数まで）
+  const missing = mem.map(u => {
+    const others = qs.filter(q => q.authorUid !== u.id), need = Math.min(BONUS_OK, others.length);
+    return { u, posted: qs.some(q => q.authorUid === u.id), left: Math.max(0, need - others.filter(q => solved(q, u.id)).length) };
+  }).filter(x => !x.posted || x.left);
   if (DEMO && d === "2026-12-03") missing.length = 0;   // デモ用：12/3は全員達成した例（翌日のボーナス表示を確認できるように）
   return { ok: mem.length > 0 && !missing.length, missing, members: mem, absent: [...absent], open: nowMs() < dl, deadline: dl };
 }
@@ -1509,9 +1513,9 @@ function rulesBox(title, open) {
         h("td", { class:"num" }, dmg), h("td", { class:"num" }, exp)))),
     h("ul", { class:"rnotes" },
       h("li", {}, "⚔️ダメージ：チームでボスに与える攻撃。12/16までは積み上げ式で、ボスを倒すたびに次のボスが登場します（ダメージは持ち越し）。12/17はその日のダメージだけでラスボスと勝負します。"),
-      h("li", {}, `🔥全員達成ボーナス：その日に全員が1問以上出題し、全員がその日の他の人の問題をその日の23:59までに全部正解すると、23:59の時点のその日のダメージが${BONUS_RATE}倍になり、日付が変わったときにボーナスダメージとしてボスに入ります（1回目で間違えても解き直しで正解すればOK。翌日以降に答えた分は2倍になりません。EXPは変わりません）。お休みの人は管理者が対象外にできます。`),
+      h("li", {}, `🔥全員達成ボーナス：その日に全員が1問以上出題し、全員がその日の他の人の問題に23:59までに${BONUS_OK}問正解すると（その日の問題が${BONUS_OK}問より少ないときは全問）、23:59の時点のその日のダメージが${BONUS_RATE}倍になり、日付が変わったときにボーナスダメージとしてボスに入ります（1回目で間違えても解き直しで正解すればOK。翌日以降に答えた分は2倍になりません。EXPは変わりません）。お休みの人は管理者が対象外にできます。`),
       h("li", {}, "✨EXP：自分の経験値。たまるとレベルが上がり、アバターの装備が増えます。"),
-      h("li", {}, `目安：全員が毎日「${PACE_POSTS}問出題＋他の人の問題を全問正解」を続け、2日に1回は全員達成すると、12/16までに30体＋12/17にラスボスを撃破（ラスボスは全員達成が必要）。お気に入り登録も1日3個すると、自分はLv${TOP_LV}「${titleOf(TOP_LV)}」。`)));
+      h("li", {}, `目安：全員が毎日「${PACE_POSTS}問出題＋${BOSS_PACE_ANSWERS}問正解」で毎日全員達成すると、12/16までに30体＋12/17にラスボスを撃破（ラスボスは全員達成が必要）。自分のレベルは、毎日「${PACE_POSTS}問出題＋他の人の問題を全問正解＋お気に入り${PACE_FAVS}個」で12/17にLv${TOP_LV}「${titleOf(TOP_LV)}」。`)));
 }
 
 function bossCard() {
@@ -1568,7 +1572,7 @@ function bossCard() {
       h("span", {}, `✏️出題 ${today.postPts}`), h("span", {}, `⭕正解 ${today.okPts}`), h("span", {}, `🔁解き直し ${today.retryDmg}`), DMG.favAdd ? h("span", {}, `⭐お気に入り ${today.favPts}`) : null,
       today.applied ? h("span", { class:"x2" }, `🔥ボーナス +${today.bonusAmt}`) : today.bonus ? h("span", { class:"x2" }, `🔥23:59にボーナス +${today.bonusAmt}（予定）`) : null),
     bonusPanel(t, fin),
-    h("p", { class:"muted", style:"font-size:11px;margin:6px 0 0" }, `全ボス制覇の目安：全員が1日${PACE_POSTS}問出題＋他の人の問題を全問正解し、2日に1回は全員達成（ダメージ${BONUS_RATE}倍）`),
+    h("p", { class:"muted", style:"font-size:11px;margin:6px 0 0" }, `全ボス制覇の目安：全員が1日${PACE_POSTS}問出題＋${BOSS_PACE_ANSWERS}問正解して、毎日全員達成（ダメージ${BONUS_RATE}倍）`),
     rulesBox("⚔️ ダメージとEXPのルール"),
     campaignMap(bt));
 }
@@ -1584,6 +1588,7 @@ function bonusPanel(t, fin) {
     if (!b.open) return h("div", { class:"bonus off" }, `${label}の全員達成ボーナスは締め切りました`);
     return h("div", { class:"bonus" },
       h("b", {}, `🔥 ${label}の全員達成でダメージ${BONUS_RATE}倍`),
+      h("div", { class:"muted", style:"font-size:11px" }, `条件：全員が1問以上出題＋今日の他の人の問題に${BONUS_OK}問正解（解き直しの正解もOK）`),
       h("div", { class:"muted" }, "のこり：" + b.missing.map(x => x.u.name + "（" + [!x.posted ? "出題" : "", x.left ? `正解あと${x.left}問` : ""].filter(Boolean).join("・") + "）").join("　")),
       h("div", { class:"muted", style:"font-size:11px" }, `締め切り：${d === todayJST() ? "今日" : fmtDate(d)} 23:59`
         + (b.absent.length ? `　／　お休み：${b.absent.map(id => S.users[id]?.name || "?").join("・")}` : "")));
