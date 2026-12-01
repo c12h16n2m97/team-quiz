@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)">
-<title>チーム4択クイズ</title>
+<title>スキル把握クエストΩ</title>
+<meta name="apple-mobile-web-app-title" content="スキル把握クエストΩ">
 <style>
 :root{--page:#ffffff;--bg:#f6f7f9;--card:#ffffff;--text:#1d2129;--muted:#6b7280;--line:#e6e8eb;--primary:#2563eb;--ok:#16a34a;--ng:#dc2626;--chip:#eef2ff;color-scheme:light dark}
 @media (prefers-color-scheme:dark){:root{--page:#0f1115;--bg:#1b1e24;--card:#16191e;--text:#e8eaed;--muted:#9aa0a6;--line:#2c3038;--primary:#5b8cff;--ok:#34c759;--ng:#ff5a52;--chip:#232a3d}}
@@ -13,6 +14,11 @@
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;background:var(--page);color:var(--text);font-size:16px;line-height:1.6;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:10px 16px;padding-top:calc(10px + env(safe-area-inset-top));display:flex;justify-content:space-between;align-items:center}
 header h1{font-size:17px;margin:0}
+header h1.logo{display:flex;flex-direction:column;gap:1px;padding:4px 10px;border:2px solid var(--text);border-radius:6px;box-shadow:inset 0 0 0 2px var(--card),inset 0 0 0 3px var(--text);line-height:1.15;min-width:0}
+.logo .lt{font-size:16px;font-weight:900;letter-spacing:.04em;white-space:nowrap}
+.logo .lt b{color:#a855f7;margin-left:2px;font-size:18px;text-shadow:0 0 6px rgba(168,85,247,.55)}
+.logo .ls{font-size:10px;color:var(--muted);letter-spacing:.02em;white-space:nowrap}
+#me{flex-shrink:0;margin-left:8px}
 #me{font-size:13px;color:var(--muted)}
 main{max-width:640px;margin:0 auto;padding:12px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(16,24,40,.05)}
@@ -228,7 +234,7 @@ u.ul{text-decoration:underline;text-decoration-thickness:2px;text-underline-offs
 </style>
 </head>
 <body>
-<header><h1>チーム4択クイズ</h1><div id="me"></div></header>
+<header><h1 class="logo"><span class="lt">スキル把握クエスト<b>Ω</b></span><span class="ls">～ 封印されし知識が目覚めるとき ～</span></h1><div id="me"></div></header>
 <main id="view"><p class="muted">読み込み中…</p></main>
 <nav id="tabs" hidden></nav>
 <div id="toast"></div>
@@ -536,7 +542,9 @@ async function login() {
 function renderLogin() {
   $nav.hidden = true; $me.textContent = "";
   $view.replaceChildren(h("div", { class:"card login" },
-    h("h2", {}, "チーム4択クイズ"),
+    h("h2", { class:"logo", style:"display:flex;flex-direction:column;align-items:center;gap:4px" },
+      h("span", { class:"lt", style:"font-size:22px" }, "スキル把握クエスト", h("b", {}, "Ω（オメガ）")),
+      h("span", { class:"ls", style:"font-size:12px" }, "～ 封印されし知識が目覚めるとき ～")),
     DEMO ? h("p", { class:"muted" }, "デモモードです（Firebase未設定）。仮のデータで画面を確認でき、変更は保存されません。")
          : h("p", { class:"muted" }, "Googleアカウントでログインしてください"),
     h("button", { class:"btn primary", onclick: login }, DEMO ? "デモを開始" : "Googleでログイン")));
